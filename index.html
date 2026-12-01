@@ -1037,7 +1037,7 @@ const RL={
 function printSale(s,mode,change,lang){
   lang=lang||recLang(); const T=RL[lang]||RL.ar, st=db.settings, cust=db.customers.find(c=>c.id===s.customerId);
   const mn=m=>m==='نقداً'?T.cash:m==='بطاقة'?T.card:m==='مختلط'?T.mixed:m==='آجل'?T.credit:m;
-  const head=`<div class="center">${st.logo?`<img src="${st.logo}" style="max-height:60px;${mode==='a4'?'':'filter:grayscale(1) brightness(.62) contrast(1000%)'}"><br>`:''}<b style="font-size:16px">${esc(st.company)}</b><br>${esc([st.address,[st.postcode,st.city].filter(Boolean).join(' ')].filter(Boolean).join(', '))}<br>${esc(st.phone||'')}${st.taxNo?`<br>${T.tax}: ${esc(st.taxNo)}`:''}</div><hr>
+  const head=`<div class="center">${st.logo?`<img src="${st.logo}" style="max-height:48px;max-width:190px;${mode==='a4'?'':'filter:grayscale(1) brightness(.68) contrast(1000%)'}"><br>`:''}<b style="font-size:16px">${esc(st.company)}</b><br>${esc([st.address,[st.postcode,st.city].filter(Boolean).join(' ')].filter(Boolean).join(', '))}<br>${esc(st.phone||'')}${st.taxNo?`<br>${T.tax}: ${esc(st.taxNo)}`:''}</div><hr>
    <div class="rr"><span>${T.time}: ${esc(s.time||s.date)}</span><span>${T.no}: <b>${invCode(s)}</b></span></div>${(s.retOfs||[]).map(id=>{const o=db.sales.find(x=>x.id===id);return o?`<div><b>${T.ret}</b> → ${invCode(o)}</div>`:'';}).join('')}${cust?`<div>${T.cust}: ${esc(cust.name)}</div>`:''}<hr>`;
   const SK=window._strike||null;
   const sub0=r2(s.lines.reduce((a,l)=>a+lineTotal(l),0)), k0=sub0>0?(sub0-num(s.discount))/sub0:1, exm=st.vatMode==='excl';
