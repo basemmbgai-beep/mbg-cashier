@@ -1,0 +1,52 @@
+{
+  "name": "mbg-accounting-cashier",
+  "productName": "MBG Accounting and Cashier Program",
+  "version": "1.0.1",
+  "description": "MBG Accounting and Cashier Program",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win nsis --publish never",
+    "release": "electron-builder --win nsis --publish always"
+  },
+  "dependencies": {
+    "@zxing/library": "0.21.3",
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.mbg.accounting.cashier",
+    "productName": "MBG Accounting and Cashier Program",
+    "files": [
+      "**/*",
+      "!.github/**",
+      "!dist/**",
+      "!*.bat",
+      "!README.txt",
+      "!.gitignore"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "MBG-Accounting-and-Cashier-Setup.${ext}",
+      "runAfterFinish": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "basemmbgai-beep",
+        "repo": "mbg-cashier",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

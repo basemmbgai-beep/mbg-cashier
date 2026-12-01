@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تقارير مبيعات الكاشير</title>
+<style>
+body{font-family:Tahoma,Arial,sans-serif;margin:0;background:#f4f6f8;color:#222}
+header{background:#1d4ed8;color:#fff;padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+main{padding:14px;max-width:1100px;margin:auto}
+.card{background:#fff;border-radius:14px;padding:12px 14px;margin:10px 0;box-shadow:0 1px 4px #0001}
+.kp{display:flex;gap:10px;flex-wrap:wrap}.kp>div{background:#fff;border-radius:14px;padding:10px 16px;min-width:130px;box-shadow:0 1px 4px #0001}
+.kp b{font-size:22px;display:block}
+table{width:100%;border-collapse:collapse}th,td{padding:6px 8px;border-bottom:1px solid #e5e7eb;text-align:right}td.n,th.n{text-align:left;direction:ltr}
+button,select,input{font:inherit;padding:7px 12px;border-radius:10px;border:1px solid #cbd5e1}button{background:#fff;cursor:pointer}button.on{background:#1d4ed8;color:#fff}
+#login{max-width:340px;margin:60px auto}#login input{width:100%;box-sizing:border-box;margin:5px 0}.muted{color:#64748b}
+</style></head><body>
+<header><b>📊 تقارير مبيعات الكاشير</b><span id="who"></span><span style="flex:1"></span><button id="out" hidden>خروج</button></header>
+<main>
+<div id="login" class="card"><h3>دخول الموظف</h3><input id="em" type="email" dir="ltr" placeholder="الإيميل"><input id="pw" type="password" dir="ltr" placeholder="كلمة السر"><button id="go" class="on" style="width:100%">دخول</button><div id="err" style="color:#b91c1c"></div></div>
+<div id="app" hidden>
+ <div class="card"><button data-m="month" class="on">شهري</button> <button data-m="day">يومي</button> <select id="mon"></select> <select id="usr"><option value="">كل المستخدمين</option></select></div>
+ <div class="kp" id="kp"></div><div id="body"></div>
+</div></main>
+<script>
+const CFG={projectId:'saffraan-6206d',apiKey:'AIzaSyDiavUcJRTMmNVPO9_dkEZn2YsMkerw6YU'};
+const FS=`https://firestore.googleapis.com/v1/projects/${CFG.projectId}/databases/(default)/documents`;
+let tok='',mode='month',stats=[];
+const $=s=>document.querySelector(s),f2=n=>(+n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function dec(x){if(!x||'nullValue' in x)return null;if('booleanValue' in x)return x.booleanValue;if('integerValue' in x)return +x.integerValue;if('doubleValue' in x)return x.doubleValue;if('stringValue' in x)return x.stringValue;if('arrayValue' in x)return(x.arrayValue.values||[]).map(dec);if('mapValue' in x){const o={};for(const k in x.mapValue.fields||{})o[k]=dec(x.mapValue.fields[k]);return o}return null}
+async function login(){ $('#err').textContent='';
+ const r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${CFG.apiKey}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('#em').value.trim(),password:$('#pw').value,returnSecureToken:true})});
+ const j=await r.json(); if(!r.ok){ $('#err').textContent='الإيميل أو كلمة السر غلط'; return; } tok=j.idToken; $('#who').textContent=j.email; sessionStorage.setItem('t',tok); await load(); }
+async function load(){ let out=[],pt='';
+ for(let i=0;i<40;i++){ const r=await fetch(`${FS}/posStats?pageSize=300${pt?'&pageToken='+pt:''}`,{headers:{Authorization:'Bearer '+tok}}); if(!r.ok){ $('#err').textContent=r.status===403?'لا صلاحية قراءة التقارير بهذا الحساب':'خطأ '+r.status; return; }
+  const j=await r.json(); (j.documents||[]).forEach(d=>{const o={};for(const k in d.fields)o[k]=dec(d.fields[k]);o.id=d.name.split('/').pop();out.push(o)}); pt=j.nextPageToken; if(!pt)break; }
+ stats=out; $('#login').hidden=true; $('#app').hidden=false; $('#out').hidden=false;
+ const ms=stats.filter(s=>s.kind==='month').map(s=>s.key).sort().reverse(); $('#mon').innerHTML=ms.map(m=>`<option>${m}</option>`).join('')||'<option value="">لا بيانات</option>';
+ const us={}; stats.forEach(s=>Object.entries(s.byUser||{}).forEach(([k,u])=>us[k]=u.name)); $('#usr').innerHTML='<option value="">كل المستخدمين</option>'+Object.entries(us).map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join(''); draw(); }
+function draw(){ const m=$('#mon').value,u=$('#usr').value; let rows;
+ if(mode==='month') rows=stats.filter(s=>s.kind==='month').sort((a,b)=>a.key<b.key?1:-1); else rows=stats.filter(s=>s.kind==='day'&&s.key.startsWith(m)).sort((a,b)=>a.key<b.key?1:-1);
+ const val=s=>u?(s.byUser&&s.byUser[u]?{count:s.byUser[u].count,total:s.byUser[u].total}:{count:0,total:0}):{count:s.count,total:s.total};
+ const tot=rows.reduce((a,s)=>{const v=val(s);a.c+=v.count;a.t+=v.total;a.r+=u?0:s.returns||0;return a},{c:0,t:0,r:0});
+ $('#kp').innerHTML=`<div>الفواتير<b>${tot.c}</b></div><div>الصافي<b>${f2(tot.t)}</b></div>${u?'':`<div>المرتجعات<b>${f2(tot.r)}</b></div>`}`;
+ let html=`<div class="card"><h3>${mode==='month'?'المبيعات الشهرية':'المبيعات اليومية — '+esc(m)}</h3><table><tr><th>${mode==='month'?'الشهر':'اليوم'}</th><th class="n">الفواتير</th><th class="n">الصافي</th></tr>${rows.map(s=>{const v=val(s);return `<tr><td>${esc(s.key)}</td><td class="n">${v.count}</td><td class="n">${f2(v.total)}</td></tr>`}).join('')}</table></div>`;
+ const ms=stats.find(s=>s.kind==='month'&&s.key===m);
+ if(ms){ const us=Object.values(ms.byUser||{}).sort((a,b)=>b.total-a.total);
+  html+=`<div class="card"><h3>المستخدمون — ${esc(m)}</h3><table><tr><th>المستخدم</th><th class="n">الفواتير</th><th class="n">الصافي</th></tr>${us.map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${x.count}</td><td class="n">${f2(x.total)}</td></tr>`).join('')}</table></div>`;
+  const items=Object.values(u&&ms.byUser[u]?ms.byUser[u].items||{}:ms.byItem||{}).sort((a,b)=>b.total-a.total).slice(0,100);
+  html+=`<div class="card"><h3>الأصناف المباعة — ${esc(m)}</h3><table><tr><th>الصنف</th><th class="n">الكمية</th><th class="n">المبلغ</th></tr>${items.map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${x.qty}</td><td class="n">${f2(x.total)}</td></tr>`).join('')}</table></div>`; }
+ $('#body').innerHTML=html; }
+$('#go').onclick=login; $('#pw').onkeydown=e=>{if(e.key==='Enter')login()}; $('#mon').onchange=$('#usr').onchange=draw;
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x===b));draw()});
+$('#out').onclick=()=>{sessionStorage.clear();location.reload()};
+</script></body></html>
