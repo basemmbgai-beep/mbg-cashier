@@ -460,3 +460,59 @@ function addrBind(ids){
   });
 }
 const _vSettingsA=vSettings; vSettings=function(){ _vSettingsA(); addrBind({st:'s_address',pc:'s_postcode',ci:'s_city',co:'s_country'}); };
+
+/* ===== بحث ذكي عن المواد + إضافة مادة جديدة من نافذة الاختيار ===== */
+function _nz(s){ return String(s==null?'':s).toLowerCase().replace(/[ً-ٰٟـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ک/g,'ك').replace(/ی/g,'ي').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim(); }
+function _lev(a,b,max){ if(Math.abs(a.length-b.length)>max) return max+1; let p=[...Array(b.length+1).keys()]; for(let i=1;i<=a.length;i++){ const c=[i]; let m=i; for(let j=1;j<=b.length;j++){ c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); if(c[j]<m) m=c[j]; } if(m>max) return max+1; p=c; } return p[b.length]; }
+function _tokScore(t,words,codes){
+  let best=0;
+  for(const c of codes){ if(c===t) best=Math.max(best,100); else if(t.length>=3&&c.includes(t)) best=Math.max(best,45); }
+  for(const w of words){
+    let s=0;
+    if(w===t) s=80; else if(w.startsWith(t)) s=65; else if(t.length>=2&&w.includes(t)) s=40;
+    else if(t.length>=3){
+      const mx=t.length>=6?2:1;
+      const d=Math.min(_lev(t,w,mx),_lev(t,w.slice(0,t.length),mx));
+      if(d<=mx) s=30-d*6;
+      else { let k=0; for(const ch of w){ if(ch===t[k]) k++; } if(k===t.length) s=12; }
+    }
+    if(s>best) best=s;
+  }
+  return best;
+}
+function searchItems(q){
+  q=_nz(q); if(!q) return [];
+  const toks=q.split(' ');
+  const out=[];
+  for(const it of db.items){
+    const names=[it.name].concat(Object.values(it.names||{}),Object.values(it.desc||{}),[it.cat&&catPath(it.cat),it.unit,it.aisle,it.shelf]);
+    const words=[]; const full=[];
+    names.forEach(n=>{ const z=_nz(n); if(z){ full.push(z); words.push(...z.split(' ')); } });
+    const codes=[it.barcode,it.itemNo,it.plu,it.serial].concat(it.barcodes||[]).map(x=>String(x==null?'':x).toLowerCase().trim()).filter(Boolean);
+    let tot=0, ok=true;
+    for(const t of toks){ const s=_tokScore(t,words,codes); if(!s){ ok=false; break; } tot+=s; }
+    if(!ok) continue;
+    const nm=_nz(it.name);
+    if(nm===q) tot+=120; else if(nm.startsWith(q)) tot+=60; else if(nm.includes(q)) tot+=30;
+    out.push({it,s:tot-nm.length*0.01});
+  }
+  out.sort((a,b)=>b.s-a.s);
+  return out.map(x=>x.it);
+}
+function findDlg(){
+  modal('اختيار مادة',`<div class="bar"><input id="fq" class="grow" style="font-size:18px" autocomplete="off" placeholder="اسم / باركود / رقم / أي معلومة (بحث ذكي)"><button class="big" onclick="findNew()">+ مادة جديدة</button></div><div id="fres" class="scroll" style="max-height:55vh;margin-top:6px"></div>`,[{t:'إغلاق'}]);
+  const run=()=>{ const q=val('fq').trim(); const r=q?searchItems(q).slice(0,60):db.items.slice(0,60); window._res=r; $('#fres').innerHTML=r.length?'<table>'+r.map((it,i)=>`<tr style="cursor:pointer" onclick="closeModal();pickRes(${i})"><td dir="auto">${esc(it.name)}</td><td>${esc(it.barcode||'')}</td><td class="n">${fmt(curPrice(it))}</td><td class="n">${stockIn(it,cu.wh)}</td></tr>`).join('')+'</table>':'<div class="muted" style="padding:10px">لا نتائج — اضغط «+ مادة جديدة» لإضافتها</div>'; };
+  $('#fq').oninput=run;
+  $('#fq').onkeydown=e=>{ if(e.key==='Enter'&&window._res&&window._res[0]){ e.preventDefault(); closeModal(); pickRes(0); } };
+  run();
+}
+function findNew(){
+  const q=($('#fq')||{}).value||'';
+  const bc=/^\d{6,}$/.test(q.trim())?q.trim():'';
+  itemForm(null,bc,()=>{
+    const it=db.items[db.items.length-1];
+    if(it){ if(it.weighed) weighedAdd(it); else cashierAdd(it,1); }
+  });
+  const w=document.querySelector('#modal .win'); if(w) w.classList.add('full');
+  if(!bc&&q.trim()){ const n=document.getElementById('f_nm'); if(n&&!n.value) n.value=q.trim(); }
+}
