@@ -683,3 +683,36 @@ function unitToSite(u,z){ const f=UNITS.find(x=>x[0]===u); if(f) return f[1]; re
     old.replaceWith(sel);
   };
 })();
+
+/* ===== تنزيل صورة الباركود (PNG) من نافذة المادة ===== */
+function barcodePng(code,name,cb){
+  const svg=barcodeSvg(code); if(!svg) return cb(null);
+  const m=svg.match(/<svg[^>]*>/); let s=svg; if(!/xmlns=/.test(m[0])) s=s.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');
+  const img=new Image();
+  img.onload=()=>{
+    const W=700, bw=620, bh=Math.round(img.height*(bw/img.width)||150), top=name?64:20, H=top+bh+70;
+    const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d');
+    x.fillStyle='#fff'; x.fillRect(0,0,W,H); x.fillStyle='#000'; x.textAlign='center';
+    if(name){ x.font='bold 30px Arial'; x.fillText(String(name).slice(0,44),W/2,44); }
+    x.imageSmoothingEnabled=false; x.drawImage(img,(W-bw)/2,top,bw,bh);
+    x.font='bold 34px Arial'; x.fillText(String(code),W/2,top+bh+48);
+    cb(c.toDataURL('image/png'));
+  };
+  img.onerror=()=>cb(null);
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);
+}
+function barcodeDownload(){
+  const code=val('f_bc').trim(); if(!code) return alert('اكتب أو ولّد باركود أولاً');
+  const nm=(document.getElementById('f_nm')||{}).value||'';
+  barcodePng(code,nm.trim(),url=>{ if(!url) return alert('تعذّر إنشاء صورة الباركود');
+    const a=document.createElement('a'); a.href=url; a.download='barcode-'+code+'.png'; document.body.appendChild(a); a.click(); a.remove(); if(typeof posToast==='function') posToast('تم تنزيل صورة الباركود'); });
+}
+(function(){
+  const o6=itemForm;
+  itemForm=function(id,pb,after){
+    o6(id,pb,after);
+    const bc=document.getElementById('f_bc'); if(!bc) return;
+    const btn=document.createElement('button'); btn.type='button'; btn.textContent='⬇ صورة الباركود'; btn.onclick=barcodeDownload;
+    bc.parentElement.appendChild(btn);
+  };
+})();
