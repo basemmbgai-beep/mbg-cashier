@@ -574,3 +574,64 @@ function ctAdd(){
         return r; }; }
   };
 })();
+
+/* ===== التسعير التلقائي: مجموعات التسعير (ضريبة + نسبة ربح) وصفحة نسب الأرباح للمدير ===== */
+function pgList(){ const s=db.settings; if(!Array.isArray(s.pgroups)) s.pgroups=[{id:'pg1',name:'مواد غذائية',vat:9,profit:65},{id:'pg2',name:'مفرزات',vat:9,profit:70},{id:'pg3',name:'مواد غير غذائية',vat:21,profit:100},{id:'pg4',name:'مواد بدون ضريبة',vat:0,profit:0}]; return s.pgroups; }
+function pgById(id){ return pgList().find(g=>g.id===id); }
+function pgCostIncl(){ return (db.settings.costVatMode||'incl')==='incl'; }
+function pgPrice(cost,g){
+  const v=num(g.vat)/100, p=num(g.profit)/100, c=num(cost);
+  const net=pgCostIncl()?c/(1+v):c; const np=net*(1+p);
+  return r2(db.settings.vatMode==='excl'?np:np*(1+v));
+}
+function pgCanEdit(){ return !!(cu&&(cu.role==='manager'||cu.role==='admin'||(cu.perms&&cu.perms.includes&&cu.perms.includes('profit')))); }
+function pgOptions(sel){ return '<option value="">— بدون (تسعير يدوي) —</option>'+pgList().map(g=>`<option value="${g.id}" ${g.id===sel?'selected':''}>${esc(g.name)} — ضريبة ${num(g.vat)}% / ربح ${num(g.profit)}%</option>`).join(''); }
+function pgApply(){
+  const sel=document.getElementById('f_pg'); if(!sel) return; const g=pgById(sel.value); if(!g) return;
+  const vt=document.getElementById('f_vt');
+  if(vt){ if(![...vt.options].some(o=>o.value===String(num(g.vat)))){ const o=document.createElement('option'); o.value=String(num(g.vat)); o.textContent=num(g.vat)+'%'; vt.appendChild(o); } vt.value=String(num(g.vat)); }
+  document.getElementById('f_pr').value=pgPrice(val('f_co'),g);
+  if(typeof itemFormCalc==='function') itemFormCalc();
+}
+function pgOpen(){
+  if(!pgCanEdit()) return alert('صفحة نسب الأرباح للمدير أو لمن لديه صلاحية التعديل فقط');
+  const old=document.getElementById('pgov'); if(old) old.remove();
+  const o=document.createElement('div'); o.id='pgov'; o.style.cssText='position:fixed;inset:0;z-index:70;background:#f3f7fd;display:flex;flex-direction:column;direction:rtl';
+  const card=g=>`<div class="pgc box" data-id="${g.id}" style="background:#fff;border:1px solid #a9c1e6;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 6px rgba(8,30,80,.15)"><div class="bar" style="margin:0"><input class="pg_n grow" value="${esc(g.name)}" placeholder="اسم المجموعة"><button type="button" title="حذف" onclick="this.closest('.pgc').remove()">✕</button></div><div class="bar" style="margin:0"><label class="f grow"><span>الضريبة %</span><input class="pg_v" value="${num(g.vat)}"></label><label class="f grow"><span>نسبة الربح %</span><input class="pg_p" value="${num(g.profit)}"></label></div></div>`;
+  o.innerHTML=`<div style="background:linear-gradient(#5b97e8,#1f55a8);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px"><b style="flex:1;font-size:16px">نسب الأرباح والضريبة — التسعير التلقائي</b><button type="button" onclick="document.getElementById('pgov').remove()" style="width:34px;height:34px;border-radius:50%">✕</button></div>
+  <div style="padding:14px;overflow:auto;flex:1">
+   <label class="f" style="max-width:420px"><span>حساب التكلفة في البرنامج</span><select id="pg_cm"><option value="incl" ${pgCostIncl()?'selected':''}>التكلفة شاملة الضريبة</option><option value="excl" ${pgCostIncl()?'':'selected'}>التكلفة بدون ضريبة</option></select></label>
+   <h3>مجموعات التسعير (كل مجموعة = ضريبة + نسبة ربح)</h3>
+   <div id="pg_list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">${pgList().map(card).join('')}</div>
+   <div class="bar" style="margin-top:10px"><button type="button" onclick="pgAddCard()">+ إضافة مجموعة</button></div>
+   <div class="box" style="margin-top:12px"><b>كيف يعمل؟</b><div class="muted">عند إضافة مادة اختر مجموعتها، فيتحدد تلقائياً سعر البيع = التكلفة + نسبة الربح، وتُضبط ضريبة المادة. مثال: تكلفة 1 يورو شاملة الضريبة، مجموعة «مواد غذائية» ربح 65% ← سعر البيع 1.65 يورو. بعد التسعير التلقائي يمكنك تعديل السعر يدوياً داخل المادة.</div></div>
+  </div>
+  <div style="padding:10px 14px;border-top:1px solid #a9c1e6;display:flex;gap:8px"><button type="button" class="big" onclick="pgSave()">حفظ</button><button type="button" onclick="document.getElementById('pgov').remove()">إلغاء</button></div>`;
+  document.body.appendChild(o);
+}
+function pgAddCard(){ const d=document.createElement('div'); d.innerHTML=''; const g={id:'pg'+Date.now().toString(36),name:'',vat:9,profit:0};
+  const t=document.createElement('div'); t.innerHTML=`<div class="pgc box" data-id="${g.id}" style="background:#fff;border:1px solid #a9c1e6;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 6px rgba(8,30,80,.15)"><div class="bar" style="margin:0"><input class="pg_n grow" placeholder="اسم المجموعة"><button type="button" title="حذف" onclick="this.closest('.pgc').remove()">✕</button></div><div class="bar" style="margin:0"><label class="f grow"><span>الضريبة %</span><input class="pg_v" value="9"></label><label class="f grow"><span>نسبة الربح %</span><input class="pg_p" value="0"></label></div></div>`;
+  const el=t.firstChild; document.getElementById('pg_list').appendChild(el); el.querySelector('.pg_n').focus(); }
+function pgSave(){
+  const arr=[...document.querySelectorAll('#pg_list .pgc')].map(c=>({id:c.dataset.id,name:c.querySelector('.pg_n').value.trim(),vat:num(c.querySelector('.pg_v').value),profit:num(c.querySelector('.pg_p').value)})).filter(g=>g.name);
+  db.settings.pgroups=arr; db.settings.costVatMode=document.getElementById('pg_cm').value; save();
+  const sel=document.getElementById('f_pg'); if(sel){ const cur=sel.value; sel.innerHTML=pgOptions(cur); sel.value=arr.some(g=>g.id===cur)?cur:''; }
+  const sp=document.querySelector('#f_co')&&document.querySelector('#f_co').closest('label').querySelector('span'); if(sp) sp.textContent='سعر الشراء ('+(pgCostIncl()?'شامل':'بدون')+' الضريبة)';
+  document.getElementById('pgov').remove();
+  if(sel&&sel.value) pgApply();
+}
+(function(){
+  const o3=itemForm;
+  itemForm=function(id,pb,after){
+    o3(id,pb,after);
+    const co=document.getElementById('f_co'); if(!co) return;
+    const it=id?itemById(id):null; const box=co.closest('.box');
+    const sp=co.closest('label').querySelector('span'); if(sp) sp.textContent='سعر الشراء ('+(pgCostIncl()?'شامل':'بدون')+' الضريبة)';
+    const row=document.createElement('div'); row.innerHTML=`<div class="bar" style="margin:4px 0 8px"><label class="f grow"><span>مجموعة التسعير <a href="#" onclick="pgOpen();return false" style="margin-right:10px;color:#1f55a8;text-decoration:underline">⚙ نسب الأرباح</a></span><select id="f_pg">${pgOptions(it&&it.pg)}</select></label></div><div class="muted" style="margin-bottom:6px">اختر المجموعة فيُحسب سعر البيع تلقائياً من التكلفة + نسبة الربح، ويمكنك تعديل السعر يدوياً بعدها.</div>`;
+    const h=box.querySelector('h3'); h.after(row);
+    document.getElementById('f_pg').addEventListener('change',pgApply);
+    co.addEventListener('input',()=>{ if(document.getElementById('f_pg').value) pgApply(); });
+    const sv=document.querySelector('#mfoot button.big');
+    if(sv){ const f=sv.onclick; sv.onclick=function(ev){ const pg=document.getElementById('f_pg').value; const before=db.items.length; const r=f.call(this,ev); const o=id?itemById(id):db.items[db.items.length-1]; if(o&&(id||db.items.length>before)){ o.pg=pg; save(); } return r; }; }
+  };
+})();
