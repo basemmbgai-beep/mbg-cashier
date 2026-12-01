@@ -227,6 +227,7 @@ tbody tr:hover td,table tr:hover td{background:#eaf2fd}
 .pwt #pwv{font-weight:bold;color:#fff;font-size:26px}
 .pco{flex:1;min-width:0;height:46px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 14px;background:linear-gradient(#ffffff,#d8e6fa);border:1px solid #7ea3d8;border-radius:10px;box-shadow:0 3px 6px rgba(8,30,80,.45),inset 0 1px 0 #fff,inset 0 -2px 3px rgba(31,85,168,.25);color:#123a7a;font-size:17px;overflow:hidden}
 .pco img{height:36px;max-width:90px;object-fit:contain}.pco b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcancel{background:linear-gradient(#ffd7d2,#f19b92)!important;color:#7a1208!important;border-color:#c0584c!important}
 .pact{display:flex;gap:6px;margin-top:6px;direction:rtl}.pact .pb{flex:1;min-height:44px;font-size:20px;font-weight:bold}.pact .pdel{background:linear-gradient(#ffd7d2,#f19b92)!important;color:#7a1208!important;border-color:#c0584c!important}
 #updbar{background:linear-gradient(#f7b32b,#e18700)!important;color:#2b1a00!important}
 </style>
@@ -661,7 +662,7 @@ function vCashier(){
     <div class="pright">
       <div class="pgrid" id="pgrid"></div>
       <div class="pfn">
-        <div class="pfl"><button class="w2" onclick="findDlg()">▥ اختيار مادة (بحث)</button><button class="bl" onclick="qtyStep(1)">+ زيادة الكمية</button><button class="bl" onclick="qtyStep(-1)">− إنقاص الكمية</button><button onclick="drawerOpen()">فتح الدرج</button><button class="bl" onclick="cancelDlg()">إلغاء…</button><button class="bl" onclick="lineNoOffer()">🏷 بدون عرض</button><button class="bl" onclick="lineReturn()">↩ سطر مرتجع</button><button class="bl" onclick="returnScan()">🧾↩ مرتجع بفاتورة</button></div>
+        <div class="pfl"><button class="w2" onclick="findDlg()">▥ اختيار مادة (بحث)</button><button class="bl" onclick="qtyStep(1)">+ زيادة الكمية</button><button class="bl" onclick="qtyStep(-1)">− إنقاص الكمية</button><button onclick="drawerOpen()">فتح الدرج</button><button class="bl" onclick="cancelDlg()">إلغاء…</button><button class="bl pcancel" onclick="cancelAll()">🗑 إلغاء كل الفاتورة</button><button class="bl" onclick="lineNoOffer()">🏷 بدون عرض</button><button class="bl" onclick="lineReturn()">↩ سطر مرتجع</button><button class="bl" onclick="returnScan()">🧾↩ مرتجع بفاتورة</button></div>
         <div class="pwait"><button onclick="cashierHold()" class="bl">⏸ تعليق الفاتورة</button><div class="pwl" id="pwl"></div></div>
         <div class="pbig"><button id="bpay" class="bl" onclick="payStart()">إلى الدفع<br><small>F9</small></button><button id="bpin" class="bl" onclick="payQuick('بطاقة')">بطاقة PIN</button></div>
       </div>
@@ -717,7 +718,7 @@ function cartRender(){
   F.innerHTML=`<div class="fx">${n}×</div><table class="fv"><tr><th>BTW%</th><th>Omzet</th><th>BTW</th></tr>${vb.map(v=>`<tr><td>${v.r}</td><td>${fmt(v.net)}</td><td>${fmt(v.vat)}</td></tr>`).join('')}</table><div style="text-align:right">${tc.disc?`<div class="muted">خصم ${fmt(tc.disc)}${cDiscPct?' ('+cDiscPct+'%)':''}</div>`:''}<div class="tt">${fmt(tc.total)}${cur()}</div></div>`;
   btnState();
 }
-function btnState(){ ['bpay','bpin'].forEach(id=>{const e=document.getElementById(id); if(e) e.classList.toggle('dis',!cart.length);}); document.querySelectorAll('.pos .bl').forEach(b=>{ if(!['bpay','bpin'].includes(b.id)&&/زيادة|إنقاص|سطر|تعليق/.test(b.textContent)) b.classList.toggle('dis',!cart.length); }); }
+function btnState(){ ['bpay','bpin'].forEach(id=>{const e=document.getElementById(id); if(e) e.classList.toggle('dis',!cart.length);}); document.querySelectorAll('.pos .bl').forEach(b=>{ if(!['bpay','bpin'].includes(b.id)&&/زيادة|إنقاص|سطر|تعليق|إلغاء كل/.test(b.textContent)) b.classList.toggle('dis',!cart.length); }); }
 function receiptHtml(sale,change,lang){
   const pa=document.getElementById('printarea'); const keep=window._noPrint; window._noPrint=true;
   try{ printSale(sale,'receipt',change,lang); } finally { window._noPrint=keep; }
@@ -749,6 +750,12 @@ function opTotDisc(){ if(!cart.length) return; const v=scanNum(); if(v===null) r
 function opPriceHint(){ const s=$('#scan'); if(s&&/^[\d.,]+$/.test(s.value.trim())) return opPrice(); posToast('اكتب السعر الجديد بلوحة الأرقام ثم اضغط «تعديل السعر»'); if(s) s.focus(); }
 function lineReturn(){ const l=lineSel(); if(!l) return; l.qty=-l.qty; l.manual=true; cartRender(); }
 function cartDel(i){ cart.splice(i,1); sel=Math.min(sel,cart.length-1); cartRender(); }
+function cancelAll(){
+  if(doneSale) return posToast('الفاتورة مدفوعة — لا يمكن إلغاؤها (استخدم المرتجع)');
+  if(!cart.length) return posToast('الفاتورة فارغة');
+  const tot=r2(cart.reduce((a,l)=>a+lineTotal(l),0));
+  modal('إلغاء كل الفاتورة',`<p>سيتم حذف كل الأصناف المدخلة (<b>${cart.length}</b> سطر، المجموع <b>${fmt(tot)}</b>). هل أنت متأكد؟</p>`,[{t:'نعم، إلغاء الكل',big:1,fn:()=>{ cart=[];cDiscount=0;cDiscPct=0;sel=-1;cCust='';pendQty=0;custUpd(); cartRender(); posToast('تم إلغاء الفاتورة'); }},{t:'رجوع'}]);
+}
 function cancelDlg(){ if(!cart.length) return posToast('الفاتورة فارغة'); modal('إلغاء',`<p>ماذا تريد؟</p>`,[{t:'حذف السطر المحدد',big:1,fn:()=>{ const l=lineSel(); if(l) cartDel(sel); }},{t:'إلغاء الفاتورة كلها',fn:()=>{ cart=[];cDiscount=0;cDiscPct=0;sel=-1;cCust='';custUpd(); cartRender(); }},{t:'رجوع'}]); }
 function cashierClear(){ cancelDlg(); }
 function drawerOpen(){ db.drawerLog.push({t:nowStr(),u:cu.name}); save(); posToast('تم تسجيل فتح الدرج'); }
