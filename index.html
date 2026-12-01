@@ -1369,10 +1369,12 @@ async function doSetup(){
   save(); vPending();
 }
 function requestText(){ const a=db.account,c=a.company; return `طلب تسجيل — MBG Accounting and Cashier Program\nالبريد: ${a.email}\nالشركة: ${c.name}\nالرقم الضريبي: ${c.taxNo}\nالعنوان: ${c.address}, ${c.postcode||''} ${c.city} ${c.country}\nالهاتف: ${c.phone}\nتاريخ الطلب: ${a.created}`; }
+const OFFICIAL_EMAIL='basem.mbg.ai@gmail.com';
+function mailRequest(){ const t=$('#reqt').value; window.open('mailto:'+OFFICIAL_EMAIL+'?subject='+encodeURIComponent('طلب تسجيل — MBG Accounting and Cashier Program — '+((db.account&&db.account.company&&db.account.company.name)||''))+'&body='+encodeURIComponent(t)); }
 function vPending(){
   gate(`<h2>بانتظار موافقة الإدارة</h2><p>تم تسجيل الشركة <b>${esc(db.account.company.name)}</b>. لا يمكن استخدام البرنامج قبل موافقة الإدارة وتحديد الخطة.</p>
    <label class="f"><span>نص الطلب (أرسله للإدارة)</span><textarea id="reqt" rows="7" style="width:100%" readonly>${esc(requestText())}</textarea></label>
-   <button onclick="navigator.clipboard.writeText($('#reqt').value);alert('تم النسخ')">نسخ الطلب</button>
+   <div class="bar"><button class="big" onclick="mailRequest()">✉ إرسال الطلب بالبريد للإدارة</button><button onclick="navigator.clipboard.writeText($('#reqt').value);alert('تم النسخ')">نسخ الطلب</button></div><div class="muted">سيفتح برنامج البريد على جهازك والطلب جاهز، اضغط إرسال. وإن لم يفتح، انسخ الطلب وأرسله إلى: <b dir="ltr">${OFFICIAL_EMAIL}</b></div>
    <hr><label class="f"><span>كود التفعيل الذي أرسلته الإدارة</span><textarea id="actc" rows="4" dir="ltr" style="width:100%"></textarea></label>
    <button class="big" onclick="doActivate()">تفعيل</button> <button onclick="if(confirm('حذف التسجيل والبدء من جديد؟')){db.account=null;save();boot()}">إلغاء التسجيل</button>`);
 }

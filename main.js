@@ -24,7 +24,7 @@ function createWindow() {
     width: 1280, height: 800, title: 'MBG Accounting and Cashier Program  v' + fmtVer(app.getVersion()),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
   });
-  win.webContents.setWindowOpenHandler(({ url, frameName }) => { if (frameName === 'mbgcust') return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 640, autoHideMenuBar: true, title: 'Klantscherm' } }; if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => { if (frameName === 'mbgcust') return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 640, autoHideMenuBar: true, title: 'Klantscherm' } }; if (/^(https:\/\/|mailto:)/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.maximize();
   win.loadFile('index.html');
   const ses = win.webContents.session;
