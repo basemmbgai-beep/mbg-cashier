@@ -158,7 +158,7 @@ button{border-radius:10px}input,select,textarea{border-radius:8px}
 .imgres div:hover{border-color:#2f6fd8}.imgres img{width:100%;height:100%;object-fit:cover}.imgres small{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.55);color:#fff;font-size:10px;padding:1px 4px}
 
 /* ===== ثيم أزرق على طريقة «الأمين» + لوغو البرنامج يميناً ===== */
-:root{--pl:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%234f8fe6%22/%3E%3Cstop offset=%221%22 stop-color=%22%2317448f%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22url(%23g)%22/%3E%3Crect x=%2211%22 y=%2234%22 width=%229%22 height=%2219%22 rx=%222%22 fill=%22%23fff%22/%3E%3Crect x=%2224%22 y=%2226%22 width=%229%22 height=%2227%22 rx=%222%22 fill=%22%23fff%22/%3E%3Crect x=%2237%22 y=%2218%22 width=%229%22 height=%2235%22 rx=%222%22 fill=%22%23fff%22/%3E%3Ccircle cx=%2249%22 cy=%2217%22 r=%229%22 fill=%22%23f59e0b%22 stroke=%22%23fff%22 stroke-width=%222%22/%3E%3Cpath d=%22M45.5 17h7M49 13.5v7%22 stroke=%22%23fff%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3C/svg%3E");--bl1:#4f8fe6;--bl2:#1d4f9f;--bl3:#0f3470;--pn:#dce7f6;--pn2:#c6d9f2;--bd:#7d9fcf;--ink:#0b2a5b}
+:root{--pl:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%230f2f66%22/%3E%3Cstop offset=%221%22 stop-color=%22%232c6fd6%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22o%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23ffd35c%22/%3E%3Cstop offset=%221%22 stop-color=%22%23e48a00%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d=%22M32 3 58 12v22c0 14-11 23-26 27C17 57 6 48 6 34V12z%22 fill=%22url(%23g)%22/%3E%3Cpath d=%22M32 3 58 12v22c0 14-11 23-26 27C17 57 6 48 6 34V12z%22 fill=%22none%22 stroke=%22url(%23o)%22 stroke-width=%222.5%22/%3E%3Cpath d=%22M15 44V23l8.5 12L32 23l8.5 12L49 23v21%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%225%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2250%22 r=%224.6%22 fill=%22url(%23o)%22/%3E%3Ccircle cx=%2232%22 cy=%2250%22 r=%222.2%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%221.2%22 opacity=%22.85%22/%3E%3C/svg%3E");--bl1:#4f8fe6;--bl2:#1d4f9f;--bl3:#0f3470;--pn:#dce7f6;--pn2:#c6d9f2;--bd:#7d9fcf;--ink:#0b2a5b}
 body{background:#e6eef9;color:#12223a}
 #main{background:#e6eef9}
 #top{background:linear-gradient(#5b97e8,#1f55a8);border-bottom:2px solid #0f3470;color:#fff;border-radius:0}
@@ -214,6 +214,12 @@ tbody tr:hover td,table tr:hover td{background:#eaf2fd}
 #modal .win.full{width:100vw;height:100vh;max-width:100vw;max-height:100vh;min-width:0;border-radius:0;display:flex;flex-direction:column}
 #modal .win.full .body{flex:1;overflow:auto}
 #modal .win.full h2{border-radius:0}
+#top .brand::before,.pbrand::before{display:none!important}
+.blogo,.bname{display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(#ffffff,#d8e6fa);border:1px solid #7ea3d8;border-radius:10px;box-shadow:0 3px 6px rgba(8,30,80,.45),inset 0 1px 0 #fff,inset 0 -2px 3px rgba(31,85,168,.25)}
+.blogo{width:44px;height:40px;background:linear-gradient(#ffffff,#d8e6fa);position:relative}
+.blogo::after{content:"";width:32px;height:32px;background:var(--pl) center/contain no-repeat}
+.bname{height:40px;padding:0 14px;font-weight:bold;font-size:16px;color:#123a7a;letter-spacing:.3px;white-space:nowrap;direction:ltr}
+#top .brand,.pbrand{gap:8px;border-left:0!important}
 #updbar{background:linear-gradient(#f7b32b,#e18700)!important;color:#2b1a00!important}
 </style>
 </head>
@@ -587,7 +593,7 @@ function renderTop(){
   const st=db.settings, ac=db.account||{};
   $('#top').style.display=view==='cashier'?'none':''; $('#main').style.padding=view==='cashier'?'0':'';
   document.title=st.company||'MBG';
-  $('#top').innerHTML=`<div class="brand">${st.logo?`<img src="${st.logo}" style="height:30px;vertical-align:middle;margin-left:8px">`:''}${esc(st.company)}</div>`+
+  $('#top').innerHTML=`<div class="brand"><span class="blogo"></span><span class="bname">MBG Accounting</span></div>`+
    Object.entries(views).filter(([k])=>can(k)).map(([k,t])=>`<button class="tab ${k===view?'on':''}" onclick="nav('${k}')">${t}</button>`).join('')+
    `<span class="grow" style="flex:1"></span>${cu&&cu.role==='manager'&&db.warehouses.length>1?`<select onchange="cu.wh=this.value;renderView()">${whOpts(cu.wh)}</select>`:`<span class="muted">${esc(whName(cu&&cu.wh))}</span>`} <select onchange="setLang(this.value)">${LANGS.map(l=>`<option value="${l.c}" ${st.lang===l.c?'selected':''}>${l.n}</option>`).join('')}</select> <span class="muted">${esc(cu?cu.name:'')}</span> <button onclick="logout()" style="margin:0 6px">خروج</button>`;
 }
@@ -612,7 +618,7 @@ function vCashier(){
   $('#main').innerHTML=`<div class="pos">
    <div class="ptop">
      <button class="pb ico" onclick="posMenu()">☰</button>
-     <div class="pbrand">${st.logo?`<img src="${st.logo}">`:''}<b>${esc(st.company)}</b></div>
+     <div class="pbrand"><span class="blogo"></span><span class="bname">MBG Accounting</span></div>
      <button class="pb" onclick="custPick()">👤 <span id="pcust"></span></button>
      <div class="pscale"><button class="pb" title="Zero" onclick="scaleZeroSet()">&gt;0&lt;</button><button class="pb" title="Tare" onclick="scaleTareSet()">&gt;T&lt;</button><div class="pwt"><span id="pwv">0.000</span> kg</div><button class="pb" id="scaleBtn" onclick="scaleConnect()">⚖</button></div>
      <div class="pinfo"><div>${esc(whName(cu.wh))}</div><div>${esc(cu.name)}</div></div>
