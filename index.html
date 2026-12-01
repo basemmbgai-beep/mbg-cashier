@@ -111,6 +111,9 @@ label.f input,label.f select{width:100%}
 .pt.hb{min-height:44px;align-items:center;background:#fff;padding:2px 6px;justify-content:space-between}.pt.hb span{background:transparent;color:#000;text-align:right}.pt.hb u{text-decoration:none;color:#900;padding:4px}
 .pbig{display:flex;flex-direction:column;gap:4px}.pbig button{flex:1;font-size:22px;font-weight:bold}
 .pos .dis,.dis{opacity:.35;pointer-events:none}
+.rcpt-wrap{position:relative;max-width:330px;margin:6px auto}.rcpt{background:#fff;color:#000;border:1px solid #bbb;box-shadow:0 3px 10px rgba(0,0,0,.25);padding:12px;font-size:12px;font-family:'Segoe UI',Tahoma,Arial,sans-serif}
+.rcpt .rr{display:flex;justify-content:space-between;gap:8px}.rcpt .rs{font-size:11px;color:#333}.rcpt .center{text-align:center}.rcpt hr{border:0;border-top:1px dashed #666;margin:6px 0}.rcpt table{width:100%;border-collapse:collapse;font-size:11px}.rcpt svg,.rcpt canvas{max-width:100%}
+.paidstamp{position:absolute;top:56%;left:50%;transform:translate(-50%,-50%) rotate(-12deg);border:4px solid #0a7a2f;color:#0a7a2f;font-size:26px;font-weight:bold;padding:2px 14px;border-radius:10px;background:rgba(255,255,255,.35);opacity:.82;white-space:nowrap;pointer-events:none}.paidstamp.due{border-color:#b45309;color:#b45309;font-size:22px}
 .stamp{margin:14px auto;width:160px;border:4px solid #000;transform:rotate(-8deg);text-align:center;font-size:28px;font-weight:bold;padding:6px}.stamp small{display:block;font-size:14px}
 .ov{position:fixed;inset:0;z-index:40;direction:rtl;background:#e8e8e8;display:flex;flex-direction:column}
 .oh{display:flex;gap:6px;align-items:center;padding:6px;background:#333;color:#fff}.oh button{min-height:40px}
@@ -714,11 +717,16 @@ function cartRender(){
   btnState();
 }
 function btnState(){ ['bpay','bpin'].forEach(id=>{const e=document.getElementById(id); if(e) e.classList.toggle('dis',!cart.length);}); document.querySelectorAll('.pos .bl').forEach(b=>{ if(!['bpay','bpin'].includes(b.id)&&/زيادة|إنقاص|سطر|تعليق/.test(b.textContent)) b.classList.toggle('dis',!cart.length); }); }
+function receiptHtml(sale,change,lang){
+  const pa=document.getElementById('printarea'); const keep=window._noPrint; window._noPrint=true;
+  try{ printSale(sale,'receipt',change,lang); } finally { window._noPrint=keep; }
+  const h=pa.innerHTML; pa.innerHTML=''; pa.removeAttribute('dir'); return h;
+}
+function paidStamp(sale,lang){ const due=r2(sale.total-sale.paid)>0.004; const nl=lang==='nl'; return due?(nl?'NIET VOLLEDIG BETAALD':'غير مسدّد بالكامل'):(nl?'BETAALD ✓':'تم الدفع ✓'); }
 function doneHtml(){
   const s=doneSale, pays=(s.payments&&s.payments.length)?s.payments:[], dueLeft=r2(s.total-s.paid);
   return `<div style="padding:10px;cursor:pointer"><div class="bar"><b>إيصال ${invCode(s)}</b><span class="grow"></span><span class="muted">اضغط لتفريغ الشاشة</span></div><div class="muted" style="margin-bottom:6px">${dueLeft>0.004?'غير مسدّد بالكامل':'مدفوع ✓'}</div>
-   <div style="opacity:.55">${s.lines.map(l=>`<div class="pl1" style="padding:2px 0"><span class="pq">${l.qty}${l.weighed?' kg':' ×'}</span><span class="pn" dir="auto">${esc(l.name)}</span><span class="pa">${fmt(lineTotal(l))}</span></div>`).join('')}</div>
-   <div class="stamp"><div>تمّ ✓</div><small>التالي</small></div>
+   <div class="rcpt-wrap"><div class="rcpt" dir="${(RL[recLang()]||RL.ar).dir}">${receiptHtml(s,doneChange,recLang())}</div><div class="paidstamp ${r2(s.total-s.paid)>0.004?'due':''}">${paidStamp(s,'ar')}</div></div>
    <div style="text-align:right;margin-top:6px">${pays.map(p=>`<div>${esc(p.m)}: ${fmt(p.amt)}</div>`).join('')}${s.round?`<div>تقريب: ${fmt(s.round)}</div>`:''}<div style="font-size:26px;font-weight:bold">${s.total<-0.004?'المبلغ المسترد للزبون: '+fmt(-s.total-(s.round||0)):(doneChange>0?'الباقي للزبون: '+fmt(doneChange):'المتبقي: '+fmt(Math.max(0,dueLeft)))}</div></div>
    <div class="bar" onclick="event.stopPropagation()" style="margin-top:8px">${Object.keys(RL).map(l=>`<button class="pb" onclick="printSale(doneSale,'receipt',doneChange,'${l}')">🖨 ${langName(l)}</button>`).join('')}<button class="pb" onclick="waSale(doneSale.id)">واتساب</button></div></div>`;
 }
