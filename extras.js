@@ -218,7 +218,7 @@ async function zPull(force){
       const cid=d.categoryId||(d.categoryIds||[])[0]||''; const lc=catByZ(cid);
       Object.assign(it,{name:ztName(d.name),names:Object.assign({},typeof d.name==='object'?d.name:{ar:d.name}),barcode:d.barcode||'',barcodes:d.barcodes||[],itemNo:d.itemNo||'',aisle:d.aisle||'',shelf:d.shelf||'',
         cat:lc?lc.id:'',zcats:d.categoryIds||[],price:num(d.price),offerPrice:d.offerPrice==null?'':d.offerPrice,offerFrom:d.offerFrom||'',offerTo:d.offerTo||'',bundles:d.bundles||[],
-        weighed:d.unit==='kg',zunit:d.unit||'',unit:d.unit==='kg'?'كغ':(it.unit&&it.unit!=='كغ'?it.unit:'قطعة'),weightNum:d.weightNum||'',weightUnit:d.weightUnit||'',
+        weighed:d.unit==='kg',zunit:d.unit||'',unit:unitFromSite(d.unit,it.unit),weightNum:d.weightNum||'',weightUnit:d.weightUnit||'',
         hidden:!!d.hidden,featured:!!d.featured,inStock:d.inStock!==false,soon:!!d.soon,desc:d.desc||{},
         cost:pi.cost!=null?num(pi.cost):it.cost,vat:pi.vat!=null?pi.vat:it.vat,supplier:pi.supplier||'',min:pi.minQty!=null?pi.minQty:(it.min||0),expDate:pi.expDate||''});
       if(pi.whQty!=null&&!keepStock){ it.stocks=it.stocks||{}; it.stocks[zwh()]=num(pi.whQty); it.stock=r3(Object.values(it.stocks).reduce((a,b)=>a+num(b),0)); }
@@ -251,7 +251,7 @@ async function zPush(){
       const names=Object.assign({ar:'',nl:'',en:'',de:'',fa:''},it.names||{}); if(!Object.values(names).some(Boolean)) names.ar=it.name;
       const now=Date.now(), off=it.offerPrice===''||it.offerPrice==null?null:num(it.offerPrice);
       const doc=Object.assign({},it.zraw||{},{name:names,desc:it.desc||{ar:'',nl:'',en:'',de:'',fa:''},image:it.zimg||'',categoryIds:cids,categoryId:cids[0]||'',barcode:it.barcode||'',barcodes:it.barcodes||[],itemNo:it.itemNo||'',aisle:it.aisle||'',shelf:it.shelf||'',
-        weightNum:it.weightNum||'',weightUnit:it.weightUnit||'',unit:it.weighed?'kg':(it.zunit&&it.zunit!=='kg'?it.zunit:'pcs'),price:num(it.price),needsPrice:false,offerPrice:off,bundles:it.bundles||[],offerFrom:it.offerFrom||'',offerTo:it.offerTo||'',
+        weightNum:it.weightNum||'',weightUnit:it.weightUnit||'',unit:it.weighed?'kg':unitToSite(it.unit,it.zunit),price:num(it.price),needsPrice:false,offerPrice:off,bundles:it.bundles||[],offerFrom:it.offerFrom||'',offerTo:it.offerTo||'',
         inStock:it.inStock!==false,featured:!!it.featured,hidden:!!it.hidden,soon:!!it.soon,updatedBy:'MBG-Kassa',updatedAt:now,createdAt:(it.zraw&&it.zraw.createdAt)||now});
       const intl=Object.assign({},it.zrawI||{},{cost:num(it.cost),vat:it.vat===''||it.vat==null?9:num(it.vat),supplier:it.supplier||'',expDate:it.expDate||'',whQty:r3(num((it.stocks||{})[zwh()])),minQty:num(it.min),updatedAt:now});
       await zRest('PATCH','products/'+it.zid,{fields:zfields(doc)}); await zRest('PATCH','pinternal/'+it.zid,{fields:zfields(intl)});
@@ -665,5 +665,21 @@ function buAdd(){ const d=document.createElement('div'); d.innerHTML=buRow('',''
     lb.replaceWith(box);
     const sv=document.querySelector('#mfoot button.big');
     if(sv){ const f=sv.onclick; sv.onclick=function(ev){ buSync(); const fb=num(document.getElementById('f_fb').value), ff=num(document.getElementById('f_ff').value); const before=db.items.length; const r=f.call(this,ev); const o=id?itemById(id):db.items[db.items.length-1]; if(o&&(id||db.items.length>before)){ o.fbuy=fb>0&&ff>0?fb:''; o.ffree=fb>0&&ff>0?ff:''; save(); } return r; }; }
+  };
+})();
+
+
+/* ===== الوحدات: كرتونة / قطعة / كغ / غرام (مطابقة لزعفران: box / pcs / kg / g) ===== */
+const UNITS=[['قطعة','pcs'],['كرتونة','box'],['كغ','kg'],['غرام','g']];
+function unitFromSite(su,cur){ su=String(su||'').toLowerCase(); const m={kg:'كغ',pcs:'قطعة',piece:'قطعة',box:'كرتونة',carton:'كرتونة',doos:'كرتونة',case:'كرتونة',g:'غرام',gr:'غرام',gram:'غرام'}; if(m[su]) return m[su]; return cur&&cur!=='كغ'?cur:'قطعة'; }
+function unitToSite(u,z){ const f=UNITS.find(x=>x[0]===u); if(f) return f[1]; return z&&z!=='kg'?z:'pcs'; }
+(function(){
+  const o5=itemForm;
+  itemForm=function(id,pb,after){
+    o5(id,pb,after);
+    const old=document.getElementById('f_un'); if(!old||old.tagName==='SELECT') return;
+    const cur=old.value||'قطعة'; const list=UNITS.map(x=>x[0]); if(!list.includes(cur)) list.push(cur);
+    const sel=document.createElement('select'); sel.id='f_un'; sel.innerHTML=list.map(u=>`<option value="${esc(u)}" ${u===cur?'selected':''}>${esc(u)}</option>`).join('');
+    old.replaceWith(sel);
   };
 })();
