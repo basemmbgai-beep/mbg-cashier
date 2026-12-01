@@ -516,3 +516,24 @@ function findNew(){
   const w=document.querySelector('#modal .win'); if(w) w.classList.add('full');
   if(!bc&&q.trim()){ const n=document.getElementById('f_nm'); if(n&&!n.value) n.value=q.trim(); }
 }
+
+/* ===== ترقيم تلقائي لرقم الصنف: أول حرف من اسم الشركة + 10001 ===== */
+function itemNoPrefix(){ const c=String((db.settings&&db.settings.company)||'').trim(); return c?Array.from(c)[0].toUpperCase():'A'; }
+function nextItemNo(){
+  const pf=itemNoPrefix(); let mx=10000;
+  (db.items||[]).forEach(i=>{ const m=String(i.itemNo||'').trim().match(/^(.*?)(\d+)$/); if(m&&m[1].toUpperCase()===pf){ const n=parseInt(m[2],10); if(n>mx) mx=n; } });
+  return pf+(mx+1);
+}
+(function(){
+  const orig=itemForm;
+  itemForm=function(id,pb,after){
+    orig(id,pb,after);
+    const e=document.getElementById('f_no'); if(!e) return;
+    const tip='ترقيم تلقائي: يأخذ البرنامج أول حرف من اسم الشركة ويضيف رقماً يبدأ من 10001، مثال: S10001.\nاترك الخانة فارغة فيُعطى الصنف الرقم التالي تلقائياً، أو اكتب أول رقم بنفسك (مثل S20001) وستتابع الأرقام التالية من بعده لوحدها.';
+    e.placeholder=nextItemNo()+'  (تلقائي)'; e.title=tip;
+    const lb=e.closest('label'); if(lb) lb.title=tip;
+    const sp=lb&&lb.querySelector('span'); if(sp) sp.textContent='رقم الصنف ⓘ';
+    const sv=document.querySelector('#mfoot button.big');
+    if(sv){ const f=sv.onclick; sv.onclick=function(ev){ if(!document.getElementById('f_no').value.trim()) document.getElementById('f_no').value=nextItemNo(); return f.call(this,ev); }; }
+  };
+})();
