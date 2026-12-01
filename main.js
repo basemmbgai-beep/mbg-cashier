@@ -25,7 +25,9 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
   });
   win.webContents.setWindowOpenHandler(({ url, frameName }) => { if (frameName === 'mbgcust') return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 640, autoHideMenuBar: true, title: 'Klantscherm' } }; if (/^(https:\/\/|mailto:)/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  win.maximize();
+  win.maximize(); win.setFullScreen(true);
+  win.webContents.on('before-input-event',(e,i)=>{ if(i.type==='keyDown'&&i.key==='F11'){ e.preventDefault(); win.setFullScreen(!win.isFullScreen()); } });
+  ipcMain.removeHandler('win:fs'); ipcMain.handle('win:fs',()=>{ win.setFullScreen(!win.isFullScreen()); return win.isFullScreen(); });
   win.loadFile('index.html');
   const ses = win.webContents.session;
   ses.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media' || perm === 'serial'));
