@@ -582,7 +582,14 @@ function pgCostIncl(){ return (db.settings.costVatMode||'incl')==='incl'; }
 function pgPrice(cost,g){
   const v=num(g.vat)/100, p=num(g.profit)/100, c=num(cost);
   const net=pgCostIncl()?c/(1+v):c; const np=net*(1+p);
-  return r2(db.settings.vatMode==='excl'?np:np*(1+v));
+  return pgRound(r2(db.settings.vatMode==='excl'?np:np*(1+v)));
+}
+/* تقريب الأسعار إلى الأعلى لأقرب: .25 .49 .75 .99 */
+function pgRound(x){
+  if(db.settings.priceRound===false||!(x>0)) return x;
+  let f=Math.floor(x+1e-9), fr=Math.round((x-f)*100)/100;
+  for(const st of [0.25,0.49,0.75,0.99]){ if(fr<=st+1e-9&&!(fr===0&&f===0&&false)) return r2(f+(fr===0?0.25:st)); }
+  return r2(f+1.25);
 }
 function pgCanEdit(){ return !!(cu&&(cu.role==='manager'||cu.role==='admin'||(cu.perms&&cu.perms.includes&&cu.perms.includes('profit')))); }
 function pgOptions(sel){ return '<option value="">— بدون (تسعير يدوي) —</option>'+pgList().map(g=>`<option value="${g.id}" ${g.id===sel?'selected':''}>${esc(g.name)} — ضريبة ${num(g.vat)}% / ربح ${num(g.profit)}%</option>`).join(''); }
@@ -601,10 +608,11 @@ function pgOpen(){
   o.innerHTML=`<div style="background:linear-gradient(#5b97e8,#1f55a8);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px"><b style="flex:1;font-size:16px">نسب الأرباح والضريبة — التسعير التلقائي</b><button type="button" onclick="document.getElementById('pgov').remove()" style="width:34px;height:34px;border-radius:50%">✕</button></div>
   <div style="padding:14px;overflow:auto;flex:1">
    <label class="f" style="max-width:420px"><span>حساب التكلفة في البرنامج</span><select id="pg_cm"><option value="incl" ${pgCostIncl()?'selected':''}>التكلفة شاملة الضريبة</option><option value="excl" ${pgCostIncl()?'':'selected'}>التكلفة بدون ضريبة</option></select></label>
+   <label class="f" style="max-width:420px"><span><input type="checkbox" id="pg_rd" style="width:auto" ${db.settings.priceRound===false?'':'checked'}> تقريب سعر البيع تلقائياً إلى الأعلى لأقرب .25 / .49 / .75 / .99 (مثال: 0.97→0.99، 1.05→1.25، 1.30→1.49، 1.60→1.75، 1.80→1.99)</span></label>
    <h3>مجموعات التسعير (كل مجموعة = ضريبة + نسبة ربح)</h3>
    <div id="pg_list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">${pgList().map(card).join('')}</div>
    <div class="bar" style="margin-top:10px"><button type="button" onclick="pgAddCard()">+ إضافة مجموعة</button></div>
-   <div class="box" style="margin-top:12px"><b>كيف يعمل؟</b><div class="muted">عند إضافة مادة اختر مجموعتها، فيتحدد تلقائياً سعر البيع = التكلفة + نسبة الربح، وتُضبط ضريبة المادة. مثال: تكلفة 1 يورو شاملة الضريبة، مجموعة «مواد غذائية» ربح 65% ← سعر البيع 1.65 يورو. بعد التسعير التلقائي يمكنك تعديل السعر يدوياً داخل المادة.</div></div>
+   <div class="box" style="margin-top:12px"><b>كيف يعمل؟</b><div class="muted">عند إضافة مادة اختر مجموعتها، فيتحدد تلقائياً سعر البيع = التكلفة + نسبة الربح، وتُضبط ضريبة المادة. مثال: تكلفة 1 يورو شاملة الضريبة، مجموعة «مواد غذائية» ربح 65% ← 1.65 ثم يُقرَّب (إن كان التقريب مفعّلاً) إلى 1.75. بعد التسعير التلقائي يمكنك تعديل السعر يدوياً داخل المادة.</div></div>
   </div>
   <div style="padding:10px 14px;border-top:1px solid #a9c1e6;display:flex;gap:8px"><button type="button" class="big" onclick="pgSave()">حفظ</button><button type="button" onclick="document.getElementById('pgov').remove()">إلغاء</button></div>`;
   document.body.appendChild(o);
@@ -614,7 +622,7 @@ function pgAddCard(){ const d=document.createElement('div'); d.innerHTML=''; con
   const el=t.firstChild; document.getElementById('pg_list').appendChild(el); el.querySelector('.pg_n').focus(); }
 function pgSave(){
   const arr=[...document.querySelectorAll('#pg_list .pgc')].map(c=>({id:c.dataset.id,name:c.querySelector('.pg_n').value.trim(),vat:num(c.querySelector('.pg_v').value),profit:num(c.querySelector('.pg_p').value)})).filter(g=>g.name);
-  db.settings.pgroups=arr; db.settings.costVatMode=document.getElementById('pg_cm').value; save();
+  db.settings.pgroups=arr; db.settings.costVatMode=document.getElementById('pg_cm').value; db.settings.priceRound=document.getElementById('pg_rd').checked; save();
   const sel=document.getElementById('f_pg'); if(sel){ const cur=sel.value; sel.innerHTML=pgOptions(cur); sel.value=arr.some(g=>g.id===cur)?cur:''; }
   const sp=document.querySelector('#f_co')&&document.querySelector('#f_co').closest('label').querySelector('span'); if(sp) sp.textContent='سعر الشراء ('+(pgCostIncl()?'شامل':'بدون')+' الضريبة)';
   document.getElementById('pgov').remove();
