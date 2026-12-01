@@ -464,6 +464,9 @@ const PACK_COLS=['en','nl','de','tr','fa','ms','ckb','ku'];
 كل المستخدمين¦All users¦Alle gebruikers¦Alle Benutzer¦Tüm kullanıcılar¦همه کاربران
 إعادة إرسال الكل¦Resend all¦Alles opnieuw sturen¦Alle erneut senden¦Hepsini yeniden gönder¦ارسال دوباره همه
 رفع الفواتير والمبيعات للموقع (تقارير حسب المستخدم/اليوم/الشهر)¦Upload invoices and sales to the website (reports per user/day/month)¦Facturen en verkopen naar de website uploaden (rapporten per gebruiker/dag/maand)¦Rechnungen und Verkäufe zur Website hochladen (Berichte pro Benutzer/Tag/Monat)¦Faturaları ve satışları web sitesine yükle (kullanıcı/gün/ay raporları)¦بارگذاری فاکتورها و فروش در سایت (گزارش بر اساس کاربر/روز/ماه)
+العنوان (ابدأ بكتابة الشارع وسيُقترح الباقي)¦Address (start typing the street, the rest is suggested)¦Adres (begin met de straat, de rest wordt voorgesteld)¦Adresse (Straße eingeben, der Rest wird vorgeschlagen)¦Adres (sokağı yazmaya başlayın, gerisi önerilir)¦آدرس (نام خیابان را بنویسید، بقیه پیشنهاد می‌شود)
+العنوان (الشارع ورقم البناء)¦Address (street and number)¦Adres (straat en huisnummer)¦Adresse (Straße und Hausnummer)¦Adres (sokak ve numara)¦آدرس (خیابان و پلاک)
+الرمز البريدي¦Postcode¦Postcode¦Postleitzahl¦Posta kodu¦کد پستی¦Poskod
 مرتجع بفاتورة¦Return by receipt¦Retour met bon¦Retoure mit Beleg¦Fişle iade¦مرجوعی با رسید
 🧾↩ مرتجع بفاتورة¦🧾↩ Return by receipt¦🧾↩ Retour met bon¦🧾↩ Retoure mit Beleg¦🧾↩ Fişle iade¦🧾↩ مرجوعی با رسید
 ↩ سطر مرتجع¦↩ Return line¦↩ Retourregel¦↩ Retourenzeile¦↩ İade satırı¦↩ سطر مرجوعی

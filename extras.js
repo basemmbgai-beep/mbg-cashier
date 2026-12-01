@@ -421,3 +421,42 @@ try{ if(window.api&&window.api.onUpdate) window.api.onUpdate(o=>{
   if(o.state==='available'){ b.textContent='⬇ يوجد تحديث '+fmtVer(o.version)+' — جارٍ التنزيل…'; b.onclick=null; }
   else if(o.state==='downloading'){ b.textContent='⬇ جارٍ تنزيل التحديث '+o.percent+'%'; b.onclick=null; }
   else if(o.state==='ready'){ b.textContent='🔄 يوجد تحديث '+fmtVer(o.version)+' — اضغط للتثبيت وإعادة التشغيل'; b.onclick=()=>{ if(typeof cart!=='undefined'&&cart.length&&!confirm('توجد فاتورة مفتوحة. إعادة التشغيل الآن؟')) return; window.api.installUpdate(); }; } }); }catch(e){}
+
+/* ===== عنوان ذكي: بحث ديناميكي أثناء الكتابة + تعبئة الرمز البريدي والمدينة والدولة ===== */
+const acNL=co=>!co||/nederland|netherlands|holland|هولندا|^nl$/i.test(String(co).trim());
+const acJ=async u=>{ const c=new AbortController(); const t=setTimeout(()=>c.abort(),6000); try{ const r=await fetch(u,{signal:c.signal}); return r.ok?await r.json():null; }catch(e){ return null; } finally{ clearTimeout(t); } };
+async function acSearch(q,co){
+  const out=[]; const nl=acNL(co);
+  if(nl){ const j=await acJ('https://api.pdok.nl/bzk/locatieserver/search/v3_1/suggest?rows=7&fq=type:(adres%20OR%20weg)&q='+encodeURIComponent(q));
+    ((j&&j.response&&j.response.docs)||[]).forEach(d=>out.push({src:'pdok',id:d.id,type:d.type,label:d.weergavenaam})); }
+  if(out.length<3){ const j=await acJ('https://photon.komoot.io/api/?limit=7&q='+encodeURIComponent(q+(co&&!nl?' '+co:'')));
+    ((j&&j.features)||[]).forEach(f=>{ const p=f.properties||{}; const street=p.street?(p.housenumber?p.street+' '+p.housenumber:p.street):((p.type==='street'||p.osm_value==='residential')?p.name:''); if(!street) return;
+      const city=p.city||p.town||p.village||p.county||p.state||''; const cc=p.country||'';
+      if(co&&!nl&&cc&&!String(cc).toLowerCase().includes(String(co).toLowerCase().slice(0,4))&&String(p.countrycode||'').toLowerCase()!==String(co).toLowerCase()) return;
+      out.push({src:'photon',st:street,pc:p.postcode||'',ci:city,co:cc,label:[street,[p.postcode,city].filter(Boolean).join(' '),cc].filter(Boolean).join(', ')}); }); }
+  return out.slice(0,8);
+}
+async function acResolve(it){
+  if(it.src!=='pdok') return it;
+  const j=await acJ('https://api.pdok.nl/bzk/locatieserver/search/v3_1/lookup?fl=straatnaam,huisnummer,huisletter,huisnummertoevoeging,postcode,woonplaatsnaam&id='+encodeURIComponent(it.id)); const d=(j&&j.response&&j.response.docs&&j.response.docs[0])||{};
+  const no=d.huisnummer?(d.huisnummer+(d.huisletter||'')+(d.huisnummertoevoeging?'-'+d.huisnummertoevoeging:'')):'';
+  return {st:d.straatnaam?(d.straatnaam+(no?' '+no:' ')):'',pc:d.postcode?String(d.postcode).replace(/^(\d{4})(\w{2})$/,'$1 $2'):'',ci:d.woonplaatsnaam||'',co:'Nederland'};
+}
+function addrBind(ids){
+  const g=k=>document.getElementById(ids[k]); const st=g('st'), pc=g('pc'); if(!st) return;
+  let tok=0, tm=null, items=[], hi=-1, dd=null;
+  const close=()=>{ if(dd){ dd.remove(); dd=null; } items=[]; hi=-1; };
+  const apply=async it=>{ close(); const r=await acResolve(it); if(r.st) st.value=r.st; if(r.pc&&pc) pc.value=r.pc; if(r.ci&&g('ci')) g('ci').value=r.ci; if(r.co&&g('co')&&!g('co').value) g('co').value=r.co; if(r.st&&/\s$/.test(r.st)) st.focus(); };
+  const show=el=>{ if(!items.length){ close(); return; } if(!dd){ dd=document.createElement('div'); dd.className='acdd noi18n'; document.body.appendChild(dd); }
+    const b=el.getBoundingClientRect(); dd.style.cssText=`position:fixed;z-index:100000;left:${b.left}px;top:${b.bottom+2}px;width:${Math.max(b.width,320)}px;max-height:260px;overflow:auto;background:#fff;border:1px solid #3f78c8;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);direction:ltr;text-align:left`;
+    dd.innerHTML=items.map((x,i)=>`<div data-i="${i}" style="padding:8px 12px;cursor:pointer;border-bottom:1px solid #e3ebf7;${i===hi?'background:#bcd4f5':''}">${esc(x.label)}</div>`).join('');
+    dd.onmousedown=e=>{ const d=e.target.closest('[data-i]'); if(d){ e.preventDefault(); apply(items[+d.dataset.i]); } }; };
+  const run=el=>{ clearTimeout(tm); const my=++tok; tm=setTimeout(async()=>{ const q=[st.value,pc&&pc.value,g('ci')&&g('ci').value].filter(x=>x&&x.trim()).join(' ').trim(); if(q.replace(/\s/g,'').length<3){ close(); return; }
+    const r=await acSearch(q,g('co')&&g('co').value); if(my!==tok) return; items=r; hi=-1; show(el); },280); };
+  [st,pc].filter(Boolean).forEach(el=>{
+    el.addEventListener('input',()=>run(el));
+    el.addEventListener('keydown',e=>{ if(!dd) return; if(e.key==='ArrowDown'){ e.preventDefault(); hi=Math.min(items.length-1,hi+1); show(el); } else if(e.key==='ArrowUp'){ e.preventDefault(); hi=Math.max(0,hi-1); show(el); } else if(e.key==='Enter'&&(hi>=0||items.length===1)){ e.preventDefault(); apply(items[hi>=0?hi:0]); } else if(e.key==='Escape'){ close(); } });
+    el.addEventListener('blur',()=>{ setTimeout(()=>{ if(items.length===1&&dd&&document.activeElement!==el){ apply(items[0]); } else close(); },180); });
+  });
+}
+const _vSettingsA=vSettings; vSettings=function(){ _vSettingsA(); addrBind({st:'s_address',pc:'s_postcode',ci:'s_city',co:'s_country'}); };

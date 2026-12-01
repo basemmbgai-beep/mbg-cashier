@@ -1000,7 +1000,7 @@ const RL={
 function printSale(s,mode,change,lang){
   lang=lang||recLang(); const T=RL[lang]||RL.ar, st=db.settings, cust=db.customers.find(c=>c.id===s.customerId);
   const mn=m=>m==='نقداً'?T.cash:m==='بطاقة'?T.card:m==='مختلط'?T.mixed:m==='آجل'?T.credit:m;
-  const head=`<div class="center">${st.logo?`<img src="${st.logo}" style="max-height:60px"><br>`:''}<b style="font-size:16px">${esc(st.company)}</b><br>${esc(st.address||'')}<br>${esc(st.phone||'')}${st.taxNo?`<br>${T.tax}: ${esc(st.taxNo)}`:''}</div><hr>
+  const head=`<div class="center">${st.logo?`<img src="${st.logo}" style="max-height:60px"><br>`:''}<b style="font-size:16px">${esc(st.company)}</b><br>${esc([st.address,[st.postcode,st.city].filter(Boolean).join(' ')].filter(Boolean).join(', '))}<br>${esc(st.phone||'')}${st.taxNo?`<br>${T.tax}: ${esc(st.taxNo)}`:''}</div><hr>
    <div class="rr"><span>${T.time}: ${esc(s.time||s.date)}</span><span>${T.no}: <b>${invCode(s)}</b></span></div>${(s.retOfs||[]).map(id=>{const o=db.sales.find(x=>x.id===id);return o?`<div><b>${T.ret}</b> → ${invCode(o)}</div>`:'';}).join('')}${cust?`<div>${T.cust}: ${esc(cust.name)}</div>`:''}<hr>`;
   const SK=window._strike||null;
   const rows=s.lines.map((l,li)=>{ const t=lineTotal(l), plain=r2(l.qty*l.price), sub=(l.qty!==1||l.weighed)?`<div class="rs">${l.qty}${l.weighed?' kg':' ×'} ${fmt(l.price)}${(l.dpct||l.damt)?' — '+T.disc+' '+(l.dpct?l.dpct+'%':fmt(l.damt)):''}</div>`:((l.dpct||l.damt)?`<div class="rs">${T.disc} ${l.dpct?l.dpct+'%':fmt(l.damt)}</div>`:'');
@@ -1255,9 +1255,11 @@ function vParties(){
    arr.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.phone)}</td><td class="n">${fmt(partyBalance(partyTab,p.id))}</td>
    <td><button onclick="partyPay('${p.id}')">تسديد دفعة</button> ${partyTab==='customer'?`<button onclick="waDebt('${p.id}')">واتساب تذكير</button>`:''} <button onclick="partyStmt('${p.id}')">كشف حساب</button> <button onclick="partyForm('${p.id}')">تعديل</button> <button onclick="partyDel('${p.id}')">حذف</button></td></tr>`).join('')+'</table>';
 }
-function partyForm(id){ const arr=partyTab==='customer'?db.customers:db.suppliers; const p=id?arr.find(x=>x.id===id):{name:'',phone:''};
-  modal(id?'تعديل':'إضافة '+(partyTab==='customer'?'زبون':'مورد'),`<label class="f"><span>الاسم</span><input id="pn" value="${esc(p.name)}"></label><label class="f"><span>الهاتف</span><input id="pp" value="${esc(p.phone)}"></label>`,
-   [{t:'حفظ',big:1,fn:()=>{const n=val('pn').trim(); if(!n) return false; if(id){p.name=n;p.phone=val('pp');} else arr.push({id:uid(),name:n,phone:val('pp')}); save(); vParties();}},{t:'إلغاء'}]); }
+function partyForm(id){ const arr=partyTab==='customer'?db.customers:db.suppliers; const p=id?arr.find(x=>x.id===id):{name:'',phone:'',addr:'',pc:'',city:'',country:''};
+  modal(id?'تعديل':'إضافة '+(partyTab==='customer'?'زبون':'مورد'),`<label class="f"><span>الاسم</span><input id="pn" value="${esc(p.name)}"></label><label class="f"><span>الهاتف</span><input id="pp" value="${esc(p.phone)}"></label>
+   <label class="f"><span>العنوان (ابدأ بكتابة الشارع وسيُقترح الباقي)</span><input id="pa_ad" autocomplete="off" value="${esc(p.addr||'')}"></label>
+   <div class="bar"><label class="f"><span>الرمز البريدي</span><input id="pa_pc" autocomplete="off" style="width:130px" value="${esc(p.pc||'')}"></label><label class="f grow"><span>المدينة</span><input id="pa_ci" value="${esc(p.city||'')}"></label><label class="f grow"><span>الدولة</span><input id="pa_co" value="${esc(p.country||'')}"></label></div>`,
+   [{t:'حفظ',big:1,fn:()=>{const n=val('pn').trim(); if(!n) return false; const f={name:n,phone:val('pp'),addr:val('pa_ad').trim(),pc:val('pa_pc').trim(),city:val('pa_ci').trim(),country:val('pa_co').trim()}; if(id) Object.assign(p,f); else arr.push({id:uid(),...f}); save(); vParties();}},{t:'إلغاء'}]); addrBind({st:'pa_ad',pc:'pa_pc',ci:'pa_ci',co:'pa_co'}); }
 function partyDel(id){ const arr=partyTab==='customer'?db.customers:db.suppliers; if(partyBalance(partyTab,id)!==0) return alert('لا يمكن حذف طرف عليه رصيد'); if(!confirm('حذف؟')) return;
   if(partyTab==='customer') db.customers=db.customers.filter(x=>x.id!==id); else db.suppliers=db.suppliers.filter(x=>x.id!==id); save(); vParties(); }
 function partyPay(id){ const bal=partyBalance(partyTab,id);
@@ -1301,7 +1303,7 @@ function vReports(){
 function vSettings(){ const s=db.settings, a=db.account||{};
   const fld=(k,t)=>`<label class="f"><span>${t}</span><input id="s_${k}" value="${esc(s[k])}"></label>`;
   $('#main').innerHTML=`<div class="row"><div style="width:520px"><div class="box"><h3>بيانات الشركة (تظهر على الواجهة والفواتير)</h3>
-   ${fld('company','اسم الشركة')}${fld('taxNo','الرقم الضريبي')}${fld('phone','الهاتف')}${fld('address','العنوان')}${fld('currency','رمز العملة (اختياري)')}${fld('footer','نص أسفل الإيصال')}
+   ${fld('company','اسم الشركة')}${fld('taxNo','الرقم الضريبي')}${fld('phone','الهاتف')}${fld('address','العنوان (الشارع ورقم البناء)')}${fld('postcode','الرمز البريدي')}${fld('city','المدينة')}${fld('country','الدولة')}${fld('currency','رمز العملة (اختياري)')}${fld('footer','نص أسفل الإيصال')}
    <span>اللوغو</span>${imgBox(s.logo,'logo')}
    <p class="muted">الحساب: ${esc(a.email||'')} — الخطة: ${esc(a.plan||'—')}</p></div></div>
    <div style="width:520px"><div class="box"><h3>الميزان وملصقات الباركود</h3>
@@ -1313,7 +1315,7 @@ function vSettings(){ const s=db.settings, a=db.account||{};
    ${mgmtBoxes()}
    <div class="box" style="max-width:520px"><h3>نسخ احتياطي</h3><div class="bar"><button onclick="backup()">تنزيل نسخة احتياطية</button><label>استرجاع: <input type="file" accept=".json" onchange="restore(this.files[0])"></label></div>
    <p class="muted">${window.api?'البيانات محفوظة تلقائياً في مجلد MBG-Data بجانب البرنامج.':'وضع المتصفح: البيانات محفوظة في المتصفح.'}</p></div>`; }
-function saveSettings(){ ['company','taxNo','phone','address','currency','footer','labelW','labelH','roundCash','scalePrefix','scalePluLen','scaleBaud','vatRate','expiryDays'].forEach(k=>db.settings[k]=val('s_'+k)); db.settings.scaleMode=val('s_scaleMode'); db.settings.vatMode=val('s_vatMode'); db.settings.logo=window._img; save(); renderTop(); alert('تم الحفظ'); }
+function saveSettings(){ ['company','taxNo','phone','address','postcode','city','country','currency','footer','labelW','labelH','roundCash','scalePrefix','scalePluLen','scaleBaud','vatRate','expiryDays'].forEach(k=>db.settings[k]=val('s_'+k)); db.settings.scaleMode=val('s_scaleMode'); db.settings.vatMode=val('s_vatMode'); db.settings.logo=window._img; save(); renderTop(); alert('تم الحفظ'); }
 function backup(){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'})); a.download='MBG-backup-'+today()+'.json'; a.click(); }
 function restore(f){ if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d.items) throw 0; if(!confirm('سيتم استبدال كل البيانات الحالية. متابعة؟')) return; db=Object.assign(defaults(),d); save(); alert('تم الاسترجاع'); nav('cashier'); }catch(e){ alert('ملف غير صالح'); } }; r.readAsText(f); }
 
@@ -1348,11 +1350,11 @@ function vSetup(){
    <div class="bar"><label class="f grow"><span>كلمة السر</span><input id="a_p1" type="password"></label><label class="f grow"><span>تأكيد كلمة السر</span><input id="a_p2" type="password"></label></div>
    <label class="f"><span>اسم الشركة</span><input id="a_cn"></label>
    <label class="f"><span>الرقم الضريبي</span><input id="a_tx"></label>
-   <label class="f"><span>العنوان</span><input id="a_ad"></label>
-   <div class="bar"><label class="f grow"><span>المدينة</span><input id="a_ci"></label><label class="f grow"><span>الدولة</span><input id="a_co"></label></div>
+   <label class="f"><span>العنوان (ابدأ بكتابة الشارع وسيُقترح الباقي)</span><input id="a_ad" autocomplete="off"></label>
+   <div class="bar"><label class="f"><span>الرمز البريدي</span><input id="a_pc" autocomplete="off" style="width:130px"></label><label class="f grow"><span>المدينة</span><input id="a_ci"></label><label class="f grow"><span>الدولة</span><input id="a_co"></label></div>
    <label class="f"><span>الهاتف</span><input id="a_ph"></label>
    <span>لوغو الشركة</span>${imgBox('','logo')}
-   <button class="big" onclick="doSetup()">تسجيل وإرسال الطلب للإدارة</button>`);
+   <button class="big" onclick="doSetup()">تسجيل وإرسال الطلب للإدارة</button>`); addrBind({st:'a_ad',pc:'a_pc',ci:'a_ci',co:'a_co'});
 }
 async function doSetup(){
   const em=val('a_em').trim().toLowerCase(), p1=val('a_p1'), cn=val('a_cn').trim();
@@ -1362,11 +1364,11 @@ async function doSetup(){
   if(!cn) return alert('اكتب اسم الشركة');
   const salt=newSalt();
   db.account={email:em,salt,hash:await hashPass(p1,salt),status:'pending',plan:'',created:today(),
-    company:{name:cn,taxNo:val('a_tx').trim(),address:val('a_ad').trim(),city:val('a_ci').trim(),country:val('a_co').trim(),phone:val('a_ph').trim()}};
-  Object.assign(db.settings,{company:cn,taxNo:db.account.company.taxNo,address:[db.account.company.address,db.account.company.city,db.account.company.country].filter(Boolean).join('، '),phone:db.account.company.phone,logo:window._img||''});
+    company:{name:cn,taxNo:val('a_tx').trim(),address:val('a_ad').trim(),city:val('a_ci').trim(),postcode:val('a_pc').trim(),country:val('a_co').trim(),phone:val('a_ph').trim()}};
+  Object.assign(db.settings,{company:cn,taxNo:db.account.company.taxNo,address:db.account.company.address,postcode:db.account.company.postcode,city:db.account.company.city,country:db.account.company.country,phone:db.account.company.phone,logo:window._img||''});
   save(); vPending();
 }
-function requestText(){ const a=db.account,c=a.company; return `طلب تسجيل — MBG Accounting and Cashier Program\nالبريد: ${a.email}\nالشركة: ${c.name}\nالرقم الضريبي: ${c.taxNo}\nالعنوان: ${c.address} ${c.city} ${c.country}\nالهاتف: ${c.phone}\nتاريخ الطلب: ${a.created}`; }
+function requestText(){ const a=db.account,c=a.company; return `طلب تسجيل — MBG Accounting and Cashier Program\nالبريد: ${a.email}\nالشركة: ${c.name}\nالرقم الضريبي: ${c.taxNo}\nالعنوان: ${c.address}, ${c.postcode||''} ${c.city} ${c.country}\nالهاتف: ${c.phone}\nتاريخ الطلب: ${a.created}`; }
 function vPending(){
   gate(`<h2>بانتظار موافقة الإدارة</h2><p>تم تسجيل الشركة <b>${esc(db.account.company.name)}</b>. لا يمكن استخدام البرنامج قبل موافقة الإدارة وتحديد الخطة.</p>
    <label class="f"><span>نص الطلب (أرسله للإدارة)</span><textarea id="reqt" rows="7" style="width:100%" readonly>${esc(requestText())}</textarea></label>
