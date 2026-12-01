@@ -685,17 +685,17 @@ function unitToSite(u,z){ const f=UNITS.find(x=>x[0]===u); if(f) return f[1]; re
 })();
 
 /* ===== تنزيل صورة الباركود (PNG) من نافذة المادة ===== */
-function barcodePng(code,name,cb){
+function barcodePng(code,name,cb,showNum){
   const svg=barcodeSvg(code); if(!svg) return cb(null);
   const m=svg.match(/<svg[^>]*>/); let s=svg; if(!/xmlns=/.test(m[0])) s=s.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');
   const img=new Image();
   img.onload=()=>{
-    const W=700, bw=620, bh=Math.round(img.height*(bw/img.width)||150), top=name?64:20, H=top+bh+70;
+    const W=700, bw=620, bh=Math.round(img.height*(bw/img.width)||150), top=name?64:20, H=top+bh+(showNum===false?24:70);
     const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d');
     x.fillStyle='#fff'; x.fillRect(0,0,W,H); x.fillStyle='#000'; x.textAlign='center';
     if(name){ x.font='bold 30px Arial'; x.fillText(String(name).slice(0,44),W/2,44); }
     x.imageSmoothingEnabled=false; x.drawImage(img,(W-bw)/2,top,bw,bh);
-    x.font='bold 34px Arial'; x.fillText(String(code),W/2,top+bh+48);
+    if(showNum!==false){ x.font='bold 34px Arial'; x.fillText(String(code),W/2,top+bh+48); }
     cb(c.toDataURL('image/png'));
   };
   img.onerror=()=>cb(null);
@@ -704,15 +704,18 @@ function barcodePng(code,name,cb){
 function barcodeDownload(){
   const code=val('f_bc').trim(); if(!code) return alert('اكتب أو ولّد باركود أولاً');
   const nm=(document.getElementById('f_nm')||{}).value||'';
-  barcodePng(code,nm.trim(),url=>{ if(!url) return alert('تعذّر إنشاء صورة الباركود');
-    const a=document.createElement('a'); a.href=url; a.download='barcode-'+code+'.png'; document.body.appendChild(a); a.click(); a.remove(); if(typeof posToast==='function') posToast('تم تنزيل صورة الباركود'); });
+  const wn=document.getElementById('bc_wn').checked, wd=document.getElementById('bc_wd').checked; db.settings.bcOpts={name:wn,num:wd}; save();
+  barcodePng(code,wn?nm.trim():'',url=>{ if(!url) return alert('تعذّر إنشاء صورة الباركود');
+    const a=document.createElement('a'); a.href=url; a.download='barcode-'+code+'.png'; document.body.appendChild(a); a.click(); a.remove(); if(typeof posToast==='function') posToast('تم تنزيل صورة الباركود'); },wd);
 }
 (function(){
   const o6=itemForm;
   itemForm=function(id,pb,after){
     o6(id,pb,after);
     const bc=document.getElementById('f_bc'); if(!bc) return;
-    const btn=document.createElement('button'); btn.type='button'; btn.textContent='⬇ صورة الباركود'; btn.onclick=barcodeDownload;
-    bc.parentElement.appendChild(btn);
+    const o=db.settings.bcOpts||{name:true,num:true};
+    const box=document.createElement('div'); box.style.cssText='display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px;width:100%';
+    box.innerHTML=`<b>صورة الباركود:</b><label style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="bc_wn" style="width:auto" ${o.name!==false?'checked':''}> مع اسم المادة</label><label style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="bc_wd" style="width:auto" ${o.num!==false?'checked':''}> مع الرقم</label><button type="button" onclick="barcodeDownload()">⬇ تنزيل صورة الباركود</button>`;
+    bc.closest('label').appendChild(box);
   };
 })();
