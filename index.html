@@ -1369,7 +1369,7 @@ async function doSetup(){
   save(); vPending();
 }
 function requestText(){ const a=db.account,c=a.company; return `طلب تسجيل — MBG Accounting and Cashier Program\nالبريد: ${a.email}\nالشركة: ${c.name}\nالرقم الضريبي: ${c.taxNo}\nالعنوان: ${c.address}, ${c.postcode||''} ${c.city} ${c.country}\nالهاتف: ${c.phone}\nتاريخ الطلب: ${a.created}`; }
-const OFFICIAL_EMAIL='basem.mbg.ai@gmail.com';
+const OFFICIAL_EMAIL='mbg.acounting@gmail.com';
 function mailRequest(){ const t=$('#reqt').value; window.open('mailto:'+OFFICIAL_EMAIL+'?subject='+encodeURIComponent('طلب تسجيل — MBG Accounting and Cashier Program — '+((db.account&&db.account.company&&db.account.company.name)||''))+'&body='+encodeURIComponent(t)); }
 function vPending(){
   gate(`<h2>بانتظار موافقة الإدارة</h2><p>تم تسجيل الشركة <b>${esc(db.account.company.name)}</b>. لا يمكن استخدام البرنامج قبل موافقة الإدارة وتحديد الخطة.</p>
