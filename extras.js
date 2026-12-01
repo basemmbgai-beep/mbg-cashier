@@ -719,3 +719,55 @@ function barcodeDownload(){
     bc.closest('label').appendChild(box);
   };
 })();
+
+/* ===== مواد تجريبية (حوالي 50 صنفاً بشجرة تصنيفات) لتجربة الكاشير ===== */
+const DEMO_CATS=[['خضار وفواكه','Groente & fruit','','#2f9e44'],['فواكه','Fruit','خضار وفواكه','#f59a23'],['خضار','Groente','خضار وفواكه','#2f9e44'],['أعشاب','Kruiden','خضار وفواكه','#1aa6a6'],
+ ['ألبان وأجبان','Zuivel & kaas','','#1e88e5'],['ألبان','Zuivel','ألبان وأجبان','#1e88e5'],['أجبان','Kaas','ألبان وأجبان','#ede58e'],['مخبوزات','Brood & gebak','','#f59a23'],
+ ['أرز وبقوليات','Rijst & peulvruchten','','#c77ddb'],['أرز','Rijst','أرز وبقوليات','#c77ddb'],['عدس وحمص','Linzen & kikkererwten','أرز وبقوليات','#6a1fd0'],['معلبات','Blikken','','#e8321a'],
+ ['مشروبات','Dranken','','#1aa6a6'],['بهارات وزيوت','Specerijen & olie','','#f59a23'],['حلويات وسناكس','Snoep & snacks','','#e91e8c'],['منظفات','Schoonmaak','','#111111']];
+// [تصنيف, عربي, هولندي, تكلفة, ن=غير غذائي, وحدة, بالوزن, سريع]
+const DEMO_ITEMS=[
+['فواكه','موز','Bananen',0.9,0,'كغ',1,1],['فواكه','تفاح','Appels',1.2,0,'كغ',1,1],['فواكه','ليمون','Citroenen',1.5,0,'كغ',1,1],['فواكه','موز باك','Bananen pak',1.2,0,'قطعة',0,0],
+['خضار','بندورة','Tomaten',1.6,0,'كغ',1,1],['خضار','خيار','Komkommer',0.6,0,'قطعة',0,1],['خضار','بصل','Uien',0.7,0,'كغ',1,0],['خضار','بطاطا','Aardappelen',0.8,0,'كغ',1,0],['خضار','جزر','Wortelen',0.7,0,'كغ',1,0],['خضار','فليفلة','Paprika',0.9,0,'قطعة',0,0],
+['أعشاب','نعنع','Munt',0.4,0,'قطعة',0,0],['أعشاب','بقدونس','Peterselie',0.4,0,'قطعة',0,0],
+['ألبان','حليب كامل الدسم','Volle melk',0.95,0,'قطعة',0,1],['ألبان','لبنة','Labneh',1.8,0,'قطعة',0,0],['ألبان','زبادي','Yoghurt',1.2,0,'قطعة',0,0],['ألبان','قشطة','Room',1.5,0,'قطعة',0,0],['ألبان','زبدة','Boter',2.0,0,'قطعة',0,0],
+['أجبان','جبنة حلوم','Halloumi',2.1,0,'قطعة',0,1],['أجبان','جبنة بيضاء','Witte kaas',2.4,0,'قطعة',0,0],['أجبان','جبنة شيدر','Cheddar',2.3,0,'قطعة',0,0],
+['مخبوزات','خبز عربي','Arabisch brood',0.9,0,'قطعة',0,1],['مخبوزات','خبز تورتيلا','Tortilla',1.4,0,'قطعة',0,0],['مخبوزات','صمون','Broodjes',1.0,0,'قطعة',0,0],['مخبوزات','معمول','Maamoul',2.5,0,'قطعة',0,0],['مخبوزات','خبز توست','Toastbrood',1.3,0,'قطعة',0,0],
+['أرز','أرز بسمتي','Basmati rijst',2.5,0,'كرتونة',0,1],['أرز','أرز مصري','Egyptische rijst',1.8,0,'قطعة',0,0],
+['عدس وحمص','عدس أحمر','Rode linzen',1.6,0,'قطعة',0,0],['عدس وحمص','حمص حب','Kikkererwten',1.9,0,'قطعة',0,0],['عدس وحمص','فاصولياء بيضاء','Witte bonen',1.7,0,'قطعة',0,0],['عدس وحمص','فول حب','Tuinbonen',1.5,0,'قطعة',0,0],
+['معلبات','فول معلب','Tuinbonen blik',0.9,0,'قطعة',0,1],['معلبات','حمص معلب','Kikkererwten blik',0.95,0,'قطعة',0,0],['معلبات','تونة','Tonijn',1.5,0,'قطعة',0,0],['معلبات','ذرة معلبة','Mais',0.8,0,'قطعة',0,0],['معلبات','معجون بندورة','Tomatenpuree',0.7,0,'قطعة',0,0],
+['مشروبات','ماء','Water',0.3,0,'قطعة',0,1],['مشروبات','عصير برتقال','Sinaasappelsap',1.4,0,'قطعة',0,0],['مشروبات','شاي','Thee',2.2,0,'قطعة',0,0],['مشروبات','قهوة','Koffie',3.5,0,'قطعة',0,0],['مشروبات','كولا','Cola',1.1,0,'قطعة',0,1],
+['بهارات وزيوت','زيت زيتون','Olijfolie',5.5,0,'قطعة',0,1],['بهارات وزيوت','زيت دوار الشمس','Zonnebloemolie',2.2,0,'قطعة',0,0],['بهارات وزيوت','ملح','Zout',0.4,0,'قطعة',0,0],['بهارات وزيوت','سكر','Suiker',1.1,0,'قطعة',0,0],['بهارات وزيوت','بهارات مشكلة','Kruidenmix',1.3,0,'قطعة',0,0],
+['حلويات وسناكس','شوكولاتة','Chocolade',1.2,0,'قطعة',0,0],['حلويات وسناكس','بسكويت','Koekjes',1.0,0,'قطعة',0,0],['حلويات وسناكس','شيبس','Chips',1.4,0,'قطعة',0,0],
+['منظفات','مسحوق غسيل','Waspoeder',4.5,1,'قطعة',0,0],['منظفات','سائل جلي','Afwasmiddel',1.8,1,'قطعة',0,0],['منظفات','مناديل ورقية','Tissues',1.5,1,'قطعة',0,0],['منظفات','أكياس قمامة','Vuilniszakken',1.7,1,'قطعة',0,0]];
+function demoCount(){ return db.items.filter(i=>i.demo).length; }
+function seedDemo(){
+  if(!pgCanEdit()) return alert('للمدير فقط');
+  if(demoCount()) return alert('المواد التجريبية موجودة أصلاً ('+demoCount()+' مادة). احذفها أولاً إن أردت إعادتها.');
+  if(!confirm('إضافة '+DEMO_ITEMS.length+' مادة تجريبية مع شجرة تصنيفات؟ (يمكن حذفها لاحقاً بزر «حذف المواد التجريبية»)')) return;
+  const ids={}; const mk=(ar,nl,parent,color)=>{ const ex=db.categories.find(c=>c.name===ar&&(c.parent||'')===(parent||'')); if(ex){ return ex.id; } const c={id:uid(),name:ar,parent:parent||'',img:'',color,names:{nl},zd:1,zdt:Date.now(),demo:true}; db.categories.push(c); return c.id; };
+  DEMO_CATS.forEach(([ar,nl,par,col])=>{ ids[ar]=mk(ar,nl,par?ids[par]:'',col); });
+  const wh=db.warehouses[0].id; let plu=100;
+  DEMO_ITEMS.forEach(([cat,ar,nl,cost,nf,unit,wgt,quick])=>{
+    const pg=nf?'pg3':'pg1', g=pgById(pg); const o={id:uid(),stocks:{},stock:0,serial:nextSerial(),barcode:'',itemNo:nextItemNo(),name:ar,names:{nl},cat:ids[cat],cats:[],unit,cost,price:0,min:5,vat:g.vat,pg,weighed:!!wgt,plu:wgt?String(plu++):'',quick:!!quick,bundles:[],img:'',trackExpiry:false,trackSerial:false,offerPrice:'',offerFrom:'',offerTo:'',aisle:'',shelf:'',demo:true};
+    o.price=pgPrice(cost,g); o.barcode=genBarcode(); db.items.push(o); adj(o,wh,wgt?25:40);
+    if(ar==='خبز عربي'){ o.fbuy=10; o.ffree=1; }
+    if(ar==='ماء'){ o.bundles=[{q:3,p:r2(o.price*3-0.3)}]; }
+  });
+  save(); if(view==='items') vItems(); else alert('تمت إضافة المواد التجريبية');
+}
+function removeDemo(){
+  const n=demoCount(); if(!n) return alert('لا توجد مواد تجريبية');
+  if(!confirm('حذف '+n+' مادة تجريبية وتصنيفاتها؟')) return;
+  db.items=db.items.filter(i=>!i.demo); db.categories=db.categories.filter(c=>!c.demo||db.items.some(i=>i.cat===c.id)); save(); if(view==='items') vItems();
+}
+(function(){
+  const ov=vItems;
+  vItems=function(){
+    ov.apply(this,arguments);
+    if(!pgCanEdit()) return;
+    const b=[...document.querySelectorAll('#main .bar button')].find(x=>/مادة جديدة/.test(x.textContent)); if(!b) return;
+    const a=document.createElement('button'); a.textContent='🧪 مواد تجريبية'; a.onclick=seedDemo; b.parentElement.appendChild(a);
+    if(demoCount()){ const d=document.createElement('button'); d.textContent='🗑 حذف المواد التجريبية'; d.onclick=removeDemo; b.parentElement.appendChild(d); }
+  };
+})();
