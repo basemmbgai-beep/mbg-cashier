@@ -207,13 +207,17 @@ tbody tr:hover td,table tr:hover td{background:#eaf2fd}
 .ltile{background:linear-gradient(#fff,#dce8f9)}.ltile.on{outline:3px solid #1f55a8}
 #bpin{background:linear-gradient(#5b97e8,#1f55a8)!important}
 #main .pt.fold,.pgrid .pt.fold,.pgrid .pt.back{background:linear-gradient(#5b97e8,#1f55a8)!important;color:#fff!important}
+#modal .win{position:relative}
+#mx{position:absolute;top:6px;left:8px;z-index:2;width:34px;height:34px;min-width:34px;padding:0;border-radius:50%;font-size:18px;line-height:1;font-weight:bold;background:linear-gradient(#fff,#e3ecfa);color:#0f3470;border:1px solid #a9c1e6;cursor:pointer}
+#mx:hover{background:#e8321a;color:#fff;border-color:#a32413}
+#modal .win h2{padding-left:50px}
 #updbar{background:linear-gradient(#f7b32b,#e18700)!important;color:#2b1a00!important}
 </style>
 </head>
 <body>
 <div id="top"></div>
 <div id="main"></div>
-<div id="modal"><div class="win"><h2 id="mtitle"></h2><div class="body" id="mbody"></div><div class="foot" id="mfoot"></div></div></div>
+<div id="modal"><div class="win"><button id="mx" title="إغلاق" aria-label="إغلاق" onclick="modalX()">✕</button><h2 id="mtitle"></h2><div class="body" id="mbody"></div><div class="foot" id="mfoot"></div></div></div>
 <div id="cam"><video id="camv" autoplay playsinline muted></video><div style="color:#fff" id="camt">وجّه الباركود نحو الكاميرا</div><button onclick="camStop()">إغلاق</button></div>
 <div id="printarea"></div>
 
@@ -559,13 +563,15 @@ function partiesExport(){ const arr=partyTab==='customer'?db.customers:db.suppli
 /* ============ نافذة منبثقة ============ */
 function modal(title,bodyHtml,buttons){
   $('#mtitle').textContent=title; $('#mbody').innerHTML=bodyHtml;
-  const f=$('#mfoot'); f.innerHTML='';
+  const f=$('#mfoot'); f.innerHTML=''; window._mcancel=null;
   buttons.forEach(b=>{const e=document.createElement('button');e.textContent=b.t;if(b.big)e.className='big';
-    e.onclick=()=>{ if(b.fn){ const r=b.fn(); if(r===false) return; } if(!b.keep) closeModal(); }; f.appendChild(e)});
+    e.onclick=()=>{ if(b.fn){ const r=b.fn(); if(r===false) return; } if(!b.keep) closeModal(); }; if(/^(إلغاء|إغلاق|Cancel|Close)/.test(b.t)) window._mcancel=e; f.appendChild(e)});
   $('#modal').style.display='flex';
   const first=$('#mbody input,#mbody select'); if(first) setTimeout(()=>first.focus(),30);
 }
 function closeModal(){ $('#modal').style.display='none'; }
+function modalX(){ if(window._mcancel&&window._mcancel.isConnected) window._mcancel.click(); else closeModal(); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('#modal').style.display==='flex'&&!document.querySelector('.acdd')) modalX(); });
 const val=id=>document.getElementById(id).value;
 
 /* ============ التنقل ============ */

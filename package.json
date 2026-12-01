@@ -1,7 +1,7 @@
 {
   "name": "mbg-accounting-cashier",
   "productName": "MBG Accounting and Cashier Program",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "MBG Accounting and Cashier Program",
   "main": "main.js",
   "scripts": {
