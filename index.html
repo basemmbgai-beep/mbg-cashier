@@ -327,7 +327,7 @@ const ccOpts=sel=>'<option value="">— بدون —</option>'+db.costCenters.ma
 const stockIn=(it,wh)=>num((it.stocks||{})[wh]);
 function adj(it,wh,d){ it.stocks=it.stocks||{}; it.stocks[wh]=r3(num(it.stocks[wh])+d); it.stock=r3(Object.values(it.stocks).reduce((a,b)=>a+num(b),0)); }
 const stockTitle=it=>Object.entries(it.stocks||{}).map(([w,q])=>whName(w)+': '+q).join(' | ');
-const itemVat=it=>(it&&it.vat!==undefined&&it.vat!==''&&it.vat!==null)?num(it.vat):num(db.settings.vatRate);
+const itemVat=it=>(db.settings.vatFixed!==undefined&&db.settings.vatFixed!==''&&db.settings.vatFixed!==null)?num(db.settings.vatFixed):(it&&it.vat!==undefined&&it.vat!==''&&it.vat!==null)?num(it.vat):num(db.settings.vatRate);
 function calc(lines,discount){
   const sub=r2(lines.reduce((a,l)=>a+lineTotal(l),0)); const disc=sub>0?r2(Math.min(num(discount),sub)):0; const k=sub!==0?(sub-disc)/sub:0; const excl=db.settings.vatMode==='excl'; let vat=0;
   lines.forEach(l=>{const r=num(l.vat); const amt=lineTotal(l)*k; vat+=excl?amt*r/100:amt*r/(100+r);});
@@ -1140,7 +1140,7 @@ function itemDel(id){ const used=db.sales.some(s=>s.lines.some(l=>l.itemId===id)
 
 function itemFormCalc(){
   const g=id=>{const e=document.getElementById(id); return e?e.value.trim():'';}; const el=document.getElementById('f_calc'); if(!el) return;
-  const price=g('f_pr'), cost=g('f_co'), off=g('f_of'); const vs=g('f_vt'); const vat=vs===''?num(db.settings.vatRate):num(vs);
+  const price=g('f_pr'), cost=g('f_co'), off=g('f_of'); const vs=g('f_vt'); const vat=itemVat({vat:vs});
   if(price==='') { el.textContent='اكتب سعر البيع لحساب الربح.'; return; }
   const line=(lbl,v)=>{const n=v/(1+vat/100); if(cost==='') return `${lbl}: بدون ضريبة ${fmt(n)}`; const pr=n-num(cost); return `${lbl}: بدون ضريبة ${fmt(n)} · الربح ${fmt(pr)} (${num(cost)>0?Math.round(pr/num(cost)*100):0}%)`;};
   el.innerHTML=line('سعر البيع',num(price))+(off!==''&&num(off)<num(price)?'<br>'+line('سعر العرض',num(off)):'');
@@ -1319,20 +1319,22 @@ function vReports(){
 /* ============ الإعدادات والنسخ الاحتياطي ============ */
 function vSettings(){ const s=db.settings, a=db.account||{};
   const fld=(k,t)=>`<label class="f"><span>${t}</span><input id="s_${k}" value="${esc(s[k])}"></label>`;
+  const vf=s.vatFixed; const vsrc=(vf===undefined||vf===''||vf===null)?'item':(['0','9','21'].includes(String(num(vf)))?String(num(vf)):'manual');
   $('#main').innerHTML=`<div class="row"><div style="width:520px"><div class="box"><h3>بيانات الشركة (تظهر على الواجهة والفواتير)</h3>
-   ${fld('company','اسم الشركة')}${fld('taxNo','الرقم الضريبي')}${fld('phone','الهاتف')}${fld('address','العنوان (الشارع ورقم البناء)')}${fld('postcode','الرمز البريدي')}${fld('city','المدينة')}${fld('country','الدولة')}${fld('currency','رمز العملة (اختياري)')}${fld('footer','نص أسفل الإيصال')}
+   ${fld('company','اسم الشركة')}${fld('taxNo','الرقم الضريبي')}${fld('phone','الهاتف')}${fld('address','العنوان (الشارع ورقم البناء)')}${fld('postcode','الرمز البريدي')}${fld('city','المدينة')}${fld('country','الدولة')}${`<label class="f"><span>رمز العملة</span><select id="s_currency">${[['€','€ — يورو (الأساسي)'],['$','$ — دولار'],['£','£ — جنيه إسترليني'],['₺','₺ — ليرة تركية'],['ل.س','ل.س — ليرة سورية جديدة'],['ل.س قديمة','ل.س — ليرة سورية قديمة'],['ج.م','ج.م — جنيه مصري']].map(([v,t])=>`<option value="${v}" ${(s.currency||'€')===v?'selected':''}>${t}</option>`).join('')}</select></label>`}${fld('footer','نص أسفل الإيصال')}
    <span>اللوغو</span>${imgBox(s.logo,'logo')}
    <p class="muted">الحساب: ${esc(a.email||'')} — الخطة: ${esc(a.plan||'—')}</p></div></div>
    <div style="width:520px"><div class="box"><h3>الميزان وملصقات الباركود</h3>
    ${fld('roundCash','تقريب النقد لأقرب 0.05 (1 = نعم، 0 = لا)')}${fld('labelW','ملصق الرف: العرض مم (Citizen CL-S621II)')}${fld('labelH','ملصق الرف: الطول مم')}${fld('scalePrefix','بادئة ملصق الميزان (مثل 20)')}${fld('scalePluLen','عدد خانات رمز المادة PLU (عادة 5)')}
    <label class="f"><span>القيمة داخل الملصق</span><select id="s_scaleMode"><option value="weight" ${s.scaleMode!=='price'?'selected':''}>وزن بالغرام</option><option value="price" ${s.scaleMode==='price'?'selected':''}>سعر (قرش/سنت)</option></select></label>
    ${fld('scaleBaud','سرعة منفذ الميزان Baud (للربط المباشر)')}</div>
-   <div class="box"><h3>الضريبة والصلاحية</h3>${fld('vatRate','نسبة ضريبة القيمة المضافة % (0 = بدون)')}<label class="f"><span>الأسعار</span><select id="s_vatMode"><option value="incl" ${s.vatMode!=='excl'?'selected':''}>شاملة الضريبة</option><option value="excl" ${s.vatMode==='excl'?'selected':''}>غير شاملة (تُضاف عند البيع)</option></select></label>${fld('expiryDays','تنبيه الصلاحية قبل (أيام)')}</div>
+   <div class="box"><h3>الضريبة والصلاحية</h3><label class="f"><span>تحديد الضريبة المضافة</span><select id="s_vatSrc" onchange="vatSrcCh()"><option value="item" ${vsrc==='item'?'selected':''}>حسب ضريبة كل مادة</option><option value="0" ${vsrc==='0'?'selected':''}>0% — بدون ضريبة</option><option value="9" ${vsrc==='9'?'selected':''}>9%</option><option value="21" ${vsrc==='21'?'selected':''}>21%</option><option value="manual" ${vsrc==='manual'?'selected':''}>كتابة نسبة يدوياً…</option></select></label><label class="f"><span id="s_vatLbl">النسبة % (للمواد التي بلا ضريبة خاصة)</span><input id="s_vatRate" value="${esc(s.vatRate)}" ${vsrc==='0'||vsrc==='9'||vsrc==='21'?'disabled':''}></label><label class="f"><span>الأسعار</span><select id="s_vatMode"><option value="incl" ${s.vatMode!=='excl'?'selected':''}>شاملة الضريبة</option><option value="excl" ${s.vatMode==='excl'?'selected':''}>غير شاملة (تُضاف عند البيع)</option></select></label>${fld('expiryDays','تنبيه الصلاحية قبل (أيام)')}</div>
    <button class="big" onclick="saveSettings()">حفظ الإعدادات</button></div></div>
    ${mgmtBoxes()}
    <div class="box" style="max-width:520px"><h3>نسخ احتياطي</h3><div class="bar"><button onclick="backup()">تنزيل نسخة احتياطية</button><label>استرجاع: <input type="file" accept=".json" onchange="restore(this.files[0])"></label></div>
    <p class="muted">${window.api?'البيانات محفوظة تلقائياً في مجلد MBG-Data بجانب البرنامج.':'وضع المتصفح: البيانات محفوظة في المتصفح.'}</p></div>`; }
-function saveSettings(){ ['company','taxNo','phone','address','postcode','city','country','currency','footer','labelW','labelH','roundCash','scalePrefix','scalePluLen','scaleBaud','vatRate','expiryDays'].forEach(k=>db.settings[k]=val('s_'+k)); db.settings.scaleMode=val('s_scaleMode'); db.settings.vatMode=val('s_vatMode'); db.settings.logo=window._img; save(); renderTop(); alert('تم الحفظ'); }
+function vatSrcCh(){ const v=val('s_vatSrc'), i=document.getElementById('s_vatRate'); if(['0','9','21'].includes(v)){ i.value=v; i.disabled=true; } else { i.disabled=false; if(v==='manual') i.focus(); } }
+function saveSettings(){ ['company','taxNo','phone','address','postcode','city','country','currency','footer','labelW','labelH','roundCash','scalePrefix','scalePluLen','scaleBaud','vatRate','expiryDays'].forEach(k=>db.settings[k]=val('s_'+k)); db.settings.scaleMode=val('s_scaleMode'); db.settings.vatMode=val('s_vatMode'); { const v=val('s_vatSrc'); db.settings.vatFixed=v==='item'?'':num(val('s_vatRate')); if(v!=='item') db.settings.vatRate=num(val('s_vatRate')); } db.settings.logo=window._img; save(); renderTop(); alert('تم الحفظ'); }
 function backup(){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'})); a.download='MBG-backup-'+today()+'.json'; a.click(); }
 function restore(f){ if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d.items) throw 0; if(!confirm('سيتم استبدال كل البيانات الحالية. متابعة؟')) return; db=Object.assign(defaults(),d); save(); alert('تم الاسترجاع'); nav('cashier'); }catch(e){ alert('ملف غير صالح'); } }; r.readAsText(f); }
 
