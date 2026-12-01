@@ -785,3 +785,87 @@ function appExit(){
     modal('إغلاق البرنامج',`<p>هل تريد إغلاق البرنامج؟</p>`,[{t:'نعم، إغلاق',big:1,fn:_quitNow},{t:'رجوع'}]);
   }
 }
+
+/* ===== العروض المشكّلة (Mix & Match) والكومبو ===== */
+const mixAll=()=>(db.mixOffers=db.mixOffers||[]);
+const mixActive=()=>mixAll().filter(o=>o.on!==false&&(!o.from||o.from<=today())&&(!o.to||o.to>=today()));
+function mixApply(){
+  if(typeof cart==='undefined') return;
+  cart.forEach(l=>{ l.mx=0; l.mxn=''; });
+  const offs=mixActive(); if(!offs.length||!cart.length) return;
+  const rem=new Map(); const elig=cart.filter(l=>l.cl&&Number.isInteger(l.qty)&&l.qty>0&&l.qty<500&&!l.weighed&&!l.sn&&!l.manual&&!l.noOffer&&!l.dpct&&!l.damt&&lineTotal(l)>=r2(l.qty*l.price)-0.001);
+  elig.forEach(l=>rem.set(l,l.qty));
+  const give=(units,price,name)=>{ const sum=r2(units.reduce((a,u)=>a+u.p,0)), S=r2(sum-price); if(S<=0.001) return false;
+    let left=S; units.forEach((u,i)=>{ const sh=i===units.length-1?left:r2(S*u.p/sum); left=r2(left-sh); u.l.mx=r2(u.l.mx+sh); u.l.mxn=name; rem.set(u.l,rem.get(u.l)-1); }); return true; };
+  offs.forEach(o=>{
+    if(o.type==='combo'){
+      const parts=(o.parts||[]).filter(p=>p.id&&p.q>0); if(!parts.length) return;
+      for(let guard=0;guard<200;guard++){
+        const units=[]; let ok=true;
+        for(const p of parts){ const ls=elig.filter(l=>l.itemId===p.id&&rem.get(l)>0); let need=p.q;
+          for(const l of ls){ while(need>0&&(rem.get(l)-units.filter(u=>u.l===l).length)>0){ units.push({l,p:l.price}); need--; } }
+          if(need>0){ ok=false; break; } }
+        if(!ok||!give(units,num(o.price),o.name||'كومبو')) break;
+      }
+    } else {
+      const N=Math.max(2,parseInt(o.n)||2), ids=o.items||[];
+      const pool=[]; elig.forEach(l=>{ if(ids.includes(l.itemId)) for(let i=0;i<rem.get(l);i++) pool.push({l,p:l.price}); });
+      pool.sort((a,b)=>b.p-a.p);
+      for(let j=0;(j+1)*N<=pool.length;j++){ const grp=pool.slice(j*N,(j+1)*N); if(!give(grp,num(o.price),o.name||'عرض مشكّل')) break; }
+    }
+  });
+}
+const _lt0=lineTotal; lineTotal=function(l){ const t=_lt0(l); if(l.sum!=null||!(l.mx>0)) return t; return r2(Math.max(0,t-l.mx)); };
+const _lo0=lineOffer; lineOffer=function(l){ const o=_lo0(l); if(l.sum!=null||!(l.mx>0)) return o; return {txt:(o&&o.txt)||'عرض كمية',amt:r2((o?o.amt:0)+l.mx)}; };
+const _calc0=calc; calc=function(lines,d){ if(lines===cart) mixApply(); return _calc0(lines,d); };
+const _cr0=cartRender; cartRender=function(){ mixApply(); return _cr0.apply(this,arguments); };
+const _cu0=custUpdate; custUpdate=function(){ mixApply(); return _cu0.apply(this,arguments); };
+function mixHint(l,lang){
+  if(!l.cl||!Number.isInteger(l.qty)||l.qty<=0||l.weighed||l.manual||l.noOffer) return '';
+  const nl=lang==='nl', cnt=id=>cart.filter(x=>x.cl&&x.itemId===id&&Number.isInteger(x.qty)&&!x.weighed&&!x.manual).reduce((a,x)=>a+x.qty,0);
+  const nm=id=>{ const it=itemById(id); return it?((nl&&it.names&&it.names.nl)||it.name):''; };
+  for(const o of mixActive()){
+    if(o.type==='combo'){ const parts=o.parts||[]; if(!parts.some(p=>p.id===l.itemId)) continue;
+      const miss=parts.filter(p=>cnt(p.id)<p.q); if(!miss.length) continue;
+      return nl?`Voeg toe: ${miss.map(p=>(p.q-cnt(p.id))+'× '+nm(p.id)).join(' + ')} voor combi-actie ${fmt(num(o.price))}`:`أضف ${miss.map(p=>(p.q-cnt(p.id))+' '+nm(p.id)).join(' + ')} لتكسب عرض الكومبو بسعر ${fmt(num(o.price))}`;
+    } else if((o.items||[]).includes(l.itemId)){ const N=Math.max(2,parseInt(o.n)||2); const u=(o.items||[]).reduce((a,id)=>a+cnt(id),0), r=u%N; if(!r) continue; const need=N-r;
+      return nl?`Voeg nog ${need} toe: ${N} voor ${fmt(num(o.price))} (mix & match)`:`أضف ${need} ${need===1?'قطعة':'قطع'} من أصناف العرض لتكسب ${N} بسعر ${fmt(num(o.price))}`; }
+  }
+  return '';
+}
+const _oh0=offerHint; offerHint=function(l,lang){ const h=_oh0(l,lang); return h||mixHint(l,lang); };
+
+let mxf=null;
+function mixSummary(o){ const nm=id=>{const it=itemById(id);return it?it.name:'؟';};
+  return o.type==='combo'?(o.parts||[]).map(p=>p.q+'× '+nm(p.id)).join(' + ')+' = '+fmt(num(o.price)):(o.n+' قطع من: '+(o.items||[]).map(nm).join('، ')+' = '+fmt(num(o.price))); }
+function mixOpen(){
+  if(!pgCanEdit()) return alert('للمدير فقط');
+  modal('🏷 العروض المشكّلة والكومبو',`<div class="bar"><button class="big" onclick="mixEdit()">+ عرض جديد</button></div><div id="mxl"></div>
+   <p class="muted">مشكّل: أي N قطعة من الأصناف المختارة بسعر واحد (يُطبَّق تلقائياً على الكاشير). كومبو: أصناف محددة بكميات محددة بسعر واحد. يُطبَّق على الأصناف التي بدون عرض كمية خاص وبدون تعديل يدوي.</p>`,[{t:'إغلاق'}]);
+  mixList();
+}
+function mixList(){ const e=document.getElementById('mxl'); if(!e) return; const a=mixAll();
+  e.innerHTML=a.length?`<table><tr><th>الاسم</th><th>النوع</th><th>التفاصيل</th><th>الفترة</th><th></th></tr>${a.map((o,i)=>`<tr><td>${esc(o.name||'')}</td><td>${o.type==='combo'?'كومبو':'مشكّل'}</td><td>${esc(mixSummary(o))}</td><td class="muted">${esc((o.from||'')+(o.to?' → '+o.to:''))}</td><td><label><input type="checkbox" ${o.on!==false?'checked':''} onchange="mixAll()[${i}].on=this.checked;save()"> فعّال</label> <button onclick="mixEdit(${i})">تعديل</button> <button onclick="mixDel(${i})">حذف</button></td></tr>`).join('')}</table>`:'<p class="muted">لا توجد عروض بعد.</p>'; }
+function mixDel(i){ if(!confirm('حذف هذا العرض؟')) return; mixAll().splice(i,1); save(); mixList(); }
+function mixEdit(i){
+  mxf=i!=null?JSON.parse(JSON.stringify(mixAll()[i])):{id:uid(),name:'',type:'mix',items:[],parts:[],n:3,price:'',from:'',to:'',on:true}; mxf._i=i;
+  modal(i!=null?'تعديل عرض':'عرض جديد','<div id="mxf"></div>',[{t:'حفظ',big:1,fn:mixSave},{t:'رجوع',fn:()=>setTimeout(mixOpen,0)}]); mixForm();
+}
+function mixForm(){ const o=mxf, e=document.getElementById('mxf'); if(!e) return; const nm=id=>{const it=itemById(id);return it?esc(it.name):'؟';};
+  e.innerHTML=`<div class="bar"><label class="f grow"><span>اسم العرض</span><input id="mx_n" value="${esc(o.name)}" placeholder="مثال: تونة الراعي 3 بـ 4.99"></label>
+   <label class="f"><span>النوع</span><select id="mx_t" onchange="mxf.type=this.value;mixForm()"><option value="mix" ${o.type==='mix'?'selected':''}>مشكّل (أي N قطع من الأصناف)</option><option value="combo" ${o.type==='combo'?'selected':''}>كومبو (أصناف محددة بكميات)</option></select></label></div>
+   <div class="bar">${o.type==='mix'?`<label class="f"><span>عدد القطع N</span><input id="mx_q" type="number" min="2" value="${o.n}" style="width:90px"></label>`:''}<label class="f"><span>سعر العرض</span><input id="mx_p" value="${esc(o.price)}" style="width:110px"></label><label class="f"><span>من (اختياري)</span><input type="date" id="mx_f" value="${esc(o.from||'')}"></label><label class="f"><span>حتى</span><input type="date" id="mx_to" value="${esc(o.to||'')}"></label></div>
+   <div class="bar"><input id="mx_s" class="grow" placeholder="ابحث عن صنف لإضافته (اسم/باركود)" oninput="mixFind()"></div><div id="mx_r"></div>
+   <h4>${o.type==='mix'?'الأصناف المشاركة':'مكوّنات الكومبو'}</h4>
+   ${o.type==='mix'?o.items.map((id,k)=>`<div class="bar"><span class="grow">${nm(id)}</span><button onclick="mxf.items.splice(${k},1);mixForm()">✕</button></div>`).join(''):o.parts.map((p,k)=>`<div class="bar"><span class="grow">${nm(p.id)}</span><label>الكمية <input type="number" min="1" value="${p.q}" style="width:70px" onchange="mxf.parts[${k}].q=Math.max(1,parseInt(this.value)||1)"></label><button onclick="mxf.parts.splice(${k},1);mixForm()">✕</button></div>`).join('')}`; }
+function mixFind(){ const q=document.getElementById('mx_s').value, r=document.getElementById('mx_r'); const list=q.trim()?searchItems(q).slice(0,8):[];
+  r.innerHTML=list.map(i=>`<button class="pb" style="margin:2px" onclick="mixAddItem('${i.id}')">+ ${esc(i.name)}</button>`).join(''); }
+function mixAddItem(id){ mixKeep(); if(mxf.type==='combo'){ const p=mxf.parts.find(x=>x.id===id); if(p) p.q++; else mxf.parts.push({id,q:1}); } else if(!mxf.items.includes(id)) mxf.items.push(id); mixForm(); const s=document.getElementById('mx_s'); if(s) s.focus(); }
+function mixKeep(){ const g=id=>{const e=document.getElementById(id);return e?e.value:null;}; if(g('mx_n')!=null) mxf.name=g('mx_n'); if(g('mx_q')!=null) mxf.n=parseInt(g('mx_q'))||2; if(g('mx_p')!=null) mxf.price=g('mx_p'); if(g('mx_f')!=null) mxf.from=g('mx_f'); if(g('mx_to')!=null) mxf.to=g('mx_to'); }
+function mixSave(){ mixKeep(); const o=mxf; o.price=num(o.price);
+  if(!(o.price>0)){ alert('أدخل سعر العرض'); return false; }
+  if(o.type==='mix'&&o.items.length<1){ alert('اختر صنفاً واحداً على الأقل'); return false; }
+  if(o.type==='combo'&&o.parts.length<2){ alert('الكومبو يحتاج صنفين على الأقل'); return false; }
+  if(!o.name.trim()) o.name=o.type==='mix'?(o.n+' بـ '+o.price):'كومبو '+o.price; const i=o._i; delete o._i;
+  if(i!=null) mixAll()[i]=o; else mixAll().push(o); save(); setTimeout(mixOpen,0); }
+(function(){ const ov=vItems; vItems=function(){ ov.apply(this,arguments); if(!pgCanEdit()) return; const b=[...document.querySelectorAll('#main .bar button')].find(x=>/مادة جديدة/.test(x.textContent)); if(!b) return; const a=document.createElement('button'); a.textContent='🏷 عروض مشكّلة'; a.onclick=mixOpen; b.parentElement.appendChild(a); }; })();
