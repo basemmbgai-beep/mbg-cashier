@@ -311,9 +311,25 @@ const periodOk=p=>(!p.offerFrom||p.offerFrom<=today())&&(!p.offerTo||p.offerTo>=
 const isSale=p=>p.offerPrice!==''&&p.offerPrice!=null&&num(p.offerPrice)>0&&num(p.offerPrice)<num(p.price)&&periodOk(p);
 const curPrice=p=>isSale(p)?num(p.offerPrice):num(p.price);
 const activeBundles=p=>periodOk(p)?(p.bundles||[]).filter(b=>b.p<curPrice(p)*b.q):[];
-function lineCost(p,n){ n=Math.max(0,parseInt(n)||0); const u=curPrice(p), bs=activeBundles(p); if(!bs.length) return r2(u*n);
+const freeOn=p=>periodOk(p)&&num(p.fbuy)>0&&num(p.ffree)>0;
+function lineCost(p,n){ n=Math.max(0,parseInt(n)||0); const u=curPrice(p), bs=activeBundles(p); if(freeOn(p)){ const g=num(p.fbuy)+num(p.ffree); n=n-Math.floor(n/g)*num(p.ffree); } if(!bs.length) return r2(u*n);
   const c=[0]; for(let i=1;i<=n;i++){ let best=c[i-1]+u; for(const b of bs) if(i>=b.q) best=Math.min(best,c[i-b.q]+b.p); c[i]=best; } return r2(c[n]); }
-function lineTotal(l){ if(l.sum!=null) return l.sum; const it=l.cl?itemById(l.itemId):null; let t; if(!it||l.weighed||l.sn||l.manual||!Number.isInteger(l.qty)) t=r2(l.qty*l.price); else t=lineCost(it,l.qty); if(l.dpct) t=r2(t*(1-l.dpct/100)); if(l.damt) t=r2(Math.max(0,t-l.damt)); return t; }
+function lineTotal(l){ if(l.sum!=null) return l.sum; const it=l.cl?itemById(l.itemId):null; let t; if(!it||l.weighed||l.sn||l.manual||l.noOffer||!Number.isInteger(l.qty)) t=r2(l.qty*l.price); else t=lineCost(it,l.qty); if(l.dpct) t=r2(t*(1-l.dpct/100)); if(l.damt) t=r2(Math.max(0,t-l.damt)); return t; }
+function lineOffer(l){
+  if(l.off&&!(l.cl&&itemById(l.itemId))) return l.off;
+  if(l.noOffer||l.weighed||l.sn||l.manual||!l.cl) return null; const it=itemById(l.itemId); if(!it||!Number.isInteger(l.qty)||l.qty<=0) return null;
+  const plain=r2(l.qty*l.price), t=lineCost(it,l.qty), amt=r2(plain-t); if(amt<=0.001) return null;
+  const parts=[]; if(freeOn(it)&&l.qty>=num(it.fbuy)+num(it.ffree)) parts.push('عرض '+num(it.fbuy)+'+'+num(it.ffree)+' مجاناً'); if(activeBundles(it).length) parts.push('عرض كمية'); return {txt:parts.join(' + ')||'عرض',amt};
+}
+function offerHint(l,lang){
+  if(l.noOffer||l.weighed||l.sn||l.manual||!l.cl||!(l.qty>0)||!Number.isInteger(l.qty)) return ''; const it=itemById(l.itemId); if(!it) return '';
+  const nl=lang==='nl';
+  if(freeOn(it)){ const b=num(it.fbuy), f=num(it.ffree), g=b+f; if(l.qty<g){ const need=g-l.qty; return nl?`Voeg nog ${need} toe en krijg actie ${b}+${f} gratis`:`أضف ${need} ${need===1?'قطعة':'قطع'} لتكسب معنا عرض ${b}+${f} مجاناً`; } }
+  const bs=activeBundles(it).filter(x=>x.q>l.qty).sort((a,c)=>a.q-c.q)[0];
+  if(bs){ const need=bs.q-l.qty; return nl?`Voeg nog ${need} toe: ${bs.q} voor ${fmt(bs.p)}`:`أضف ${need} ${need===1?'قطعة':'قطع'} لتكسب معنا عرض ${bs.q} بسعر ${fmt(bs.p)}`; }
+  return '';
+}
+function lineNoOffer(){ const l=lineSel(); if(!l) return posToast('لا يوجد سطر'); l.noOffer=!l.noOffer; if(!l.noOffer) delete l.noOffer; posToast(l.noOffer?'السطر بدون عرض':'تم تفعيل العرض'); cartRender(); }
 const bundlesTxt=p=>(p.bundles||[]).map(b=>b.q+'='+b.p).join('; ');
 function parseBundles(s){ return String(s||'').split(/[;,،\n]+/).map(x=>x.trim().match(/^(\d+)\s*[=:@x*]\s*([\d.,]+)$/)).filter(Boolean).map(m=>({q:parseInt(m[1]),p:num(m[2])})).filter(b=>b.q>1&&b.p>0); }
 const serNum=s=>parseInt(String(s||'').replace(/\D/g,''))||0;
@@ -641,7 +657,7 @@ function vCashier(){
     <div class="pright">
       <div class="pgrid" id="pgrid"></div>
       <div class="pfn">
-        <div class="pfl"><button class="w2" onclick="findDlg()">▥ اختيار مادة (بحث)</button><button class="bl" onclick="qtyStep(1)">+ زيادة الكمية</button><button class="bl" onclick="qtyStep(-1)">− إنقاص الكمية</button><button onclick="drawerOpen()">فتح الدرج</button><button class="bl" onclick="cancelDlg()">إلغاء…</button><button class="bl" onclick="lineReturn()">↩ سطر مرتجع</button><button class="bl" onclick="returnScan()">🧾↩ مرتجع بفاتورة</button></div>
+        <div class="pfl"><button class="w2" onclick="findDlg()">▥ اختيار مادة (بحث)</button><button class="bl" onclick="qtyStep(1)">+ زيادة الكمية</button><button class="bl" onclick="qtyStep(-1)">− إنقاص الكمية</button><button onclick="drawerOpen()">فتح الدرج</button><button class="bl" onclick="cancelDlg()">إلغاء…</button><button class="bl" onclick="lineNoOffer()">🏷 بدون عرض</button><button class="bl" onclick="lineReturn()">↩ سطر مرتجع</button><button class="bl" onclick="returnScan()">🧾↩ مرتجع بفاتورة</button></div>
         <div class="pwait"><button onclick="cashierHold()" class="bl">⏸ تعليق الفاتورة</button><div class="pwl" id="pwl"></div></div>
         <div class="pbig"><button id="bpay" class="bl" onclick="payStart()">إلى الدفع<br><small>F9</small></button><button id="bpin" class="bl" onclick="payQuick('بطاقة')">بطاقة PIN</button></div>
       </div>
@@ -691,7 +707,7 @@ function cartRender(){
   const F=$('#pfoot');
   if(doneSale){ L.innerHTML=doneHtml(); F.innerHTML=''; btnState(); return; }
   if(sel>=cart.length) sel=cart.length-1;
-  L.innerHTML=cart.map((l,i)=>`<div class="pl ${i===sel?'on':''}" onclick="event.stopPropagation();sel=${i};cartRender()"><div class="pl1"><span class="pq">${l.qty}${l.weighed?' kg':' ×'}</span><span class="pn" dir="auto">${esc(l.name)}${l.qty<0?' (مرتجع)':''}</span><span class="pp">${fmt(l.price)}</span><span class="pa">${fmt(lineTotal(l))}</span></div>${nlLine(l)}${(l.dpct||l.damt)?`<div class="muted" style="font-size:12px">خصم ${l.dpct?l.dpct+'%':fmt(l.damt)}</div>`:''}${lineTotal(l)<r2(l.qty*l.price)-0.001&&!l.dpct&&!l.damt?'<div class="muted" style="font-size:12px">عرض كمية</div>':''}</div>`).join('')||'<div class="pempty">— الفاتورة فارغة —</div>';
+  L.innerHTML=cart.map((l,i)=>`<div class="pl ${i===sel?'on':''}" onclick="event.stopPropagation();sel=${i};cartRender()"><div class="pl1"><span class="pq">${l.qty}${l.weighed?' kg':' ×'}</span><span class="pn" dir="auto">${esc(l.name)}${l.qty<0?' (مرتجع)':''}</span><span class="pp">${fmt(l.price)}</span><span class="pa">${fmt(lineTotal(l))}</span></div>${nlLine(l)}${(l.dpct||l.damt)?`<div class="muted" style="font-size:12px">خصم ${l.dpct?l.dpct+'%':fmt(l.damt)}</div>`:''}${(()=>{const o=lineOffer(l); return o&&!l.dpct&&!l.damt?`<div style="font-size:12px;color:#0a7a2f;font-weight:bold">🏷 ${o.txt} −${fmt(o.amt)}</div>`:'';})()}${l.noOffer?'<div class="muted" style="font-size:12px">بدون عرض</div>':''}${(()=>{const h=offerHint(l,'ar'); return h?`<div style="font-size:13px;color:#b45309;font-weight:bold">💡 ${h}</div>`:'';})()}</div>`).join('')||'<div class="pempty">— الفاتورة فارغة —</div>';
   const sc=L.querySelector('.pl.on'); if(sc) sc.scrollIntoView({block:'nearest'}); else L.scrollTop=L.scrollHeight;
   const tc=calc(cart,curDisc()), vb=vatBreak(cart,curDisc()), n=cart.reduce((a,l)=>a+(l.weighed?1:Math.abs(l.qty)),0);
   F.innerHTML=`<div class="fx">${n}×</div><table class="fv"><tr><th>BTW%</th><th>Omzet</th><th>BTW</th></tr>${vb.map(v=>`<tr><td>${v.r}</td><td>${fmt(v.net)}</td><td>${fmt(v.vat)}</td></tr>`).join('')}</table><div style="text-align:right">${tc.disc?`<div class="muted">خصم ${fmt(tc.disc)}${cDiscPct?' ('+cDiscPct+'%)':''}</div>`:''}<div class="tt">${fmt(tc.total)}${cur()}</div></div>`;
@@ -842,7 +858,7 @@ function payFinish(change,debt){
   if(!full&&!debt) return;
   const ms=[...new Set(pay.list.map(p=>p.m))];
   const sale={id:uid(),no:db.settings.nextSale++,date:today(),time:nowStr(),customerId:cCust||'',wh:cu.wh,shiftId:sh.id,cashier:cu.name,cashierId:cu.id,
-    lines:cart.map(l=>({...l,sum:lineTotal(l),cl:undefined})),discount:tc.disc,vat:tc.vat,total:tc.total,paid:full?tc.total:applied,
+    lines:cart.map(l=>({...l,sum:lineTotal(l),off:lineOffer(l)||undefined,cl:undefined})),discount:tc.disc,vat:tc.vat,total:tc.total,paid:full?tc.total:applied,
     retOfs:[...new Set(cart.filter(l=>l.retOf).map(l=>l.retOf))],isReturn:cart.some(l=>l.qty<0),method:ms.length===1?ms[0]:(ms.length?'مختلط':(tc.total===0?'نقداً':'آجل')),payments:pay.list.map(p=>({...p})),round:r2(pay.round),change:r2(change)};
   saleStockOut(sale); db.sales.push(sale); save();
   doneSale=sale; doneChange=r2(change); cart=[]; cDiscount=0; cDiscPct=0; sel=-1; cCust=''; pay=null; closeModal();
@@ -1027,6 +1043,8 @@ function printSale(s,mode,change,lang){
   const rows=s.lines.map((l,li)=>{ const t=lineTotal(l), plain=r2(l.qty*l.price), sub=(l.qty!==1||l.weighed)?`<div class="rs">${l.qty}${l.weighed?' kg':' ×'} ${fmt(l.price)}${(l.dpct||l.damt)?' — '+T.disc+' '+(l.dpct?l.dpct+'%':fmt(l.damt)):''}</div>`:((l.dpct||l.damt)?`<div class="rs">${T.disc} ${l.dpct?l.dpct+'%':fmt(l.damt)}</div>`:'');
     if(SK&&SK[li]&&SK[li]<l.qty-0.0001) return `<div class="rr"><span dir="auto">${esc(lnm(l,lang))}</span><span>${fmt(t)}</span></div>${sub}<div class="rs"><s>${l.qty}</s> → ${r3(l.qty-SK[li])} · ↩ ${T.ret}: -${SK[li]} ${SK.codes}</div>`;
     if(SK&&SK[li]) return `<div class="rr" style="text-decoration:line-through"><span dir="auto">${esc(lnm(l,lang))}</span><span>${fmt(t)}</span></div>${sub}<div class="rs">↩ ${T.ret}: -${SK[li]} ${SK.codes}</div>`;
+    const OF=l.off&&!l.dpct&&!l.damt?l.off:null; const offTxt=OF?OF.txt.replace('عرض كمية',T.disc).replace(/عرض (\d+)\+(\d+) مجاناً/,(m,a,b)=>(lang==='ar'?m:(lang==='nl'?'Actie '+a+'+'+b+' gratis':'Offer '+a+'+'+b+' free'))):'';
+    if(OF) return `<div class="rr"><span dir="auto">${esc(lnm(l,lang))}</span><span>${fmt(r2(l.qty*l.price))}</span></div>${sub}<div class="rr" style="font-size:11px"><span>🏷 ${esc(offTxt)}</span><span>−${fmt(OF.amt)}</span></div>`;
     return `<div class="rr"><span dir="auto">${esc(lnm(l,lang))}${l.qty<0?' ('+T.ret+')':''}</span><span>${fmt(t)}</span></div>${sub}`; }).join('');
   const sub=r2(s.lines.reduce((a,l)=>a+lineTotal(l),0));
   const vb=vatBreak(s.lines,s.discount);
@@ -1042,7 +1060,7 @@ function printSale(s,mode,change,lang){
    ${s.cashier?`<div class="center">${T.by}: ${esc(s.cashier)}</div>`:''}
    <div class="center">${(lang!=='ar'&&/[؀-ۿ]/.test(st.footer||''))||!st.footer?T.thanks:esc(st.footer)}</div><div class="center" style="margin-top:6px">${code128svg(invCode(s))}<br><b>${invCode(s)}</b></div>`;
   const pa=$('#printarea'); pa.className=mode; pa.setAttribute('dir',T.dir);
-  pa.innerHTML=head+(mode==='a4'?`<table><tr><th>${T.item}</th><th class="n">#</th><th class="n"></th><th class="n"></th></tr>${s.lines.map((l,li)=>`<tr${SK&&SK[li]>=l.qty-0.0001?' style="text-decoration:line-through"':''}><td>${esc(lnm(l,lang))}${SK&&SK[li]?' ↩ -'+SK[li]:''}</td><td class="n">${l.qty}</td><td class="n">${fmt(l.price)}</td><td class="n">${fmt(lineTotal(l))}</td></tr>`).join('')}</table>`:rows)+(SK?`<div class="center"><b>✎ ${T.ret} → ${SK.codes}</b></div>`:'')+foot;
+  pa.innerHTML=head+(mode==='a4'?`<table><tr><th>${T.item}</th><th class="n">#</th><th class="n"></th><th class="n"></th></tr>${s.lines.map((l,li)=>`<tr${SK&&SK[li]>=l.qty-0.0001?' style="text-decoration:line-through"':''}><td>${esc(lnm(l,lang))}${SK&&SK[li]?' ↩ -'+SK[li]:''}</td><td class="n">${l.qty}</td><td class="n">${fmt(l.price)}</td><td class="n">${l.off&&!l.dpct&&!l.damt?fmt(r2(l.qty*l.price)):fmt(lineTotal(l))}</td></tr>${l.off&&!l.dpct&&!l.damt?`<tr><td colspan="3">🏷 ${esc(l.off.txt)}</td><td class="n">−${fmt(l.off.amt)}</td></tr>`:''}`).join('')}</table>`:rows)+(SK?`<div class="center"><b>✎ ${T.ret} → ${SK.codes}</b></div>`:'')+foot;
   if(!window._noPrint) setTimeout(()=>window.print(),50);
 }
 window.addEventListener('afterprint',()=>{const e=document.getElementById('printarea'); if(e) e.removeAttribute('dir');});

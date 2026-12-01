@@ -110,8 +110,8 @@ function custUpdate(){
   if(doneSale){ big.innerHTML=`<div id="bn">Bedankt voor uw bezoek!</div><div id="bq">${doneChange>0?'Teruggave':'Betaald'}</div><div id="bp">${doneChange>0?fmt(doneChange):fmt(doneSale.total)}${cur()}</div>`;
     list.innerHTML=doneSale.lines.map(l=>`<div class="r"><span>${esc(lnm(l,'nl'))}</span><span>${fmt(lineTotal(l))}</span></div>`).join(''); fl.textContent='Totaal'; tot.textContent=fmt(doneSale.total)+cur(); return; }
   const last=cart[sel>=0&&cart[sel]?sel:cart.length-1];
-  big.innerHTML=last?`<div id="bn">${esc(lnm(last,'nl'))}</div><div id="bq">${last.qty}${last.weighed?' kg':' ×'} ${fmt(last.price)}</div><div id="bp">${fmt(lineTotal(last))}${cur()}</div>`:`<div id="bn">Welkom!</div><div id="bq">${esc(st.company)}</div>`;
-  list.innerHTML=cart.map(l=>`<div class="r"><span>${esc(lnm(l,'nl'))}<br><small>${l.qty}${l.weighed?' kg':' ×'} ${fmt(l.price)}</small></span><span>${fmt(lineTotal(l))}</span></div>`).join('');
+  big.innerHTML=last?`<div id="bn">${esc(lnm(last,'nl'))}</div><div id="bq">${last.qty}${last.weighed?' kg':' ×'} ${fmt(last.price)}</div><div id="bp">${fmt(lineTotal(last))}${cur()}</div>${(()=>{const o=lineOffer(last),h=offerHint(last,'nl'); return (o?`<div style="color:#7dffa0;font-size:24px;margin-top:6px">🏷 ${esc(o.txt.replace(/عرض (\d+)\+(\d+) مجاناً/,'Actie $1+$2 gratis').replace('عرض كمية','Actie'))} −${fmt(o.amt)}</div>`:'')+(h?`<div style="color:#ffd35c;font-size:26px;margin-top:8px;font-weight:bold">💡 ${esc(h)}</div>`:'');})()}`:`<div id="bn">Welkom!</div><div id="bq">${esc(st.company)}</div>`;
+  list.innerHTML=cart.map(l=>`<div class="r"><span>${esc(lnm(l,'nl'))}<br><small>${l.qty}${l.weighed?' kg':' ×'} ${fmt(l.price)}</small>${(()=>{const o=lineOffer(l); return o?`<br><small style="color:#0a7a2f">🏷 ${esc(o.txt.replace(/عرض (\d+)\+(\d+) مجاناً/,'Actie $1+$2 gratis').replace('عرض كمية','Actie'))} −${fmt(o.amt)}</small>`:'';})()}</span><span>${fmt(lineTotal(l))}</span></div>`).join('');
   list.scrollTop=list.scrollHeight; fl.textContent='Totaal'; tot.textContent=cart.length?fmt(cartTotal())+cur():'';
 }
 const _cr=cartRender; cartRender=function(){ _cr(); try{ custUpdate(); }catch(e){} };
@@ -641,5 +641,27 @@ function pgSave(){
     co.addEventListener('input',()=>{ if(document.getElementById('f_pg').value) pgApply(); });
     const sv=document.querySelector('#mfoot button.big');
     if(sv){ const f=sv.onclick; sv.onclick=function(ev){ const pg=document.getElementById('f_pg').value; const before=db.items.length; const r=f.call(this,ev); const o=id?itemById(id):db.items[db.items.length-1]; if(o&&(id||db.items.length>before)){ o.pg=pg; save(); } return r; }; }
+  };
+})();
+
+
+/* ===== عروض الكمية بمربعات (كمية + سعر) وعرض «اشترِ N واحصل على M مجاناً» ===== */
+function buRow(q,p){ return `<div class="bar bu_r" style="margin:0 0 4px"><label class="f"><span>الكمية</span><input class="bu_q" value="${q}" style="width:90px" oninput="buSync()"></label><label class="f"><span>سعر العرض لهذه الكمية</span><input class="bu_p" value="${p}" style="width:130px" oninput="buSync()"></label><button type="button" onclick="this.closest('.bu_r').remove();buSync()">✕</button></div>`; }
+function buSync(){ const t=[...document.querySelectorAll('#bu_list .bu_r')].map(r=>{const q=parseInt(r.querySelector('.bu_q').value),p=num(r.querySelector('.bu_p').value); return q>1&&p>0?q+'='+p:'';}).filter(Boolean).join('; '); const h=document.getElementById('f_bu'); if(h) h.value=t; }
+function buAdd(){ const d=document.createElement('div'); d.innerHTML=buRow('',''); document.getElementById('bu_list').appendChild(d.firstChild); }
+(function(){
+  const o4=itemForm;
+  itemForm=function(id,pb,after){
+    o4(id,pb,after);
+    const old=document.getElementById('f_bu'); if(!old) return; const it=id?itemById(id):null;
+    const lb=old.closest('label'); const box=document.createElement('div'); box.className='box'; box.style.margin='6px 0';
+    box.innerHTML=`<h3 style="margin:0 0 6px">عروض الكمية</h3><input type="hidden" id="f_bu" value="${esc(bundlesTxt(it||{}))}">
+      <div class="muted" style="margin-bottom:4px">مثال: الكمية 3 وسعر العرض 2 ← 3 قطع بـ 2 يورو. يُطبَّق العرض تلقائياً بالكاشير عند وصول العدد.</div>
+      <div id="bu_list">${((it&&it.bundles)||[]).map(b=>buRow(b.q,b.p)).join('')}</div><button type="button" onclick="buAdd()">+ إضافة عرض سعر</button>
+      <div class="bar" style="margin-top:8px"><b>عرض مجاني:</b><label class="f"><span>اشترِ (كمية)</span><input id="f_fb" value="${it&&it.fbuy?it.fbuy:''}" style="width:90px" placeholder="10"></label><label class="f"><span>واحصل على (مجاناً)</span><input id="f_ff" value="${it&&it.ffree?it.ffree:''}" style="width:90px" placeholder="1"></label></div>
+      <div class="muted">مثال: اشترِ 10 واحصل على 1 مجاناً ← كل 11 قطعة تُحسب 10 فقط، والزائد عن العرض يُحسب بالسعر العادي. وللزبون رسالة «أضف … لتكسب العرض» على شاشة الكاشير وشاشة الزبون.</div>`;
+    lb.replaceWith(box);
+    const sv=document.querySelector('#mfoot button.big');
+    if(sv){ const f=sv.onclick; sv.onclick=function(ev){ buSync(); const fb=num(document.getElementById('f_fb').value), ff=num(document.getElementById('f_ff').value); const before=db.items.length; const r=f.call(this,ev); const o=id?itemById(id):db.items[db.items.length-1]; if(o&&(id||db.items.length>before)){ o.fbuy=fb>0&&ff>0?fb:''; o.ffree=fb>0&&ff>0?ff:''; save(); } return r; }; }
   };
 })();
