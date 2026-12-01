@@ -5,6 +5,7 @@ const fs = require('fs');
 const dataDir = () => (process.env.PORTABLE_EXECUTABLE_DIR ? path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'MBG-Data') : path.join(app.getPath('userData'), 'MBG-Data'));
 const dataFile = () => path.join(dataDir(), 'mbg-data.json');
 
+ipcMain.handle('app:quit', () => { app.quit(); });
 ipcMain.handle('db:load', () => {
   try { return JSON.parse(fs.readFileSync(dataFile(), 'utf8')); } catch (e) { return null; }
 });

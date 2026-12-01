@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('api', {
   save: (json) => ipcRenderer.invoke('db:save', json),
   onUpdate: (cb) => ipcRenderer.on('upd:state', (_e, o) => cb(o)),
   checkUpdate: () => ipcRenderer.invoke('upd:check'),
+  quitApp: () => ipcRenderer.invoke('app:quit'),
   toggleFull: () => ipcRenderer.invoke('win:fs'),
   installUpdate: () => ipcRenderer.invoke('upd:install')
 });

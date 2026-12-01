@@ -771,3 +771,17 @@ function removeDemo(){
     if(demoCount()){ const d=document.createElement('button'); d.textContent='🗑 حذف المواد التجريبية'; d.onclick=removeDemo; b.parentElement.appendChild(d); }
   };
 })();
+
+/* ===== إغلاق البرنامج مع تنبيه الفاتورة المفتوحة ===== */
+function _quitNow(){ try{ save(); }catch(e){} setTimeout(()=>{ if(window.api&&api.quitApp) api.quitApp(); else window.close(); },400); }
+function appExit(){
+  if(typeof cart!=='undefined' && cart.length){
+    const tot=fmt(r2(cart.reduce((a,l)=>a+lineTotal(l),0)-num(curDisc())));
+    modal('⚠ يوجد فاتورة مفتوحة',`<p>على الكاشير فاتورة غير مدفوعة (<b>${cart.length}</b> سطر، المجموع <b>${tot}</b>).<br>ماذا تريد قبل الإغلاق؟</p>`,[
+      {t:'💾 حفظها في الفواتير المنتظرة (Wachtbon) ثم الإغلاق',big:1,fn:()=>{ db.held.push({id:uid(),time:nowStr(),name:'Wachtbon',cart,discount:curDisc(),cust:cCust}); cart=[];cDiscount=0;cDiscPct=0;sel=-1;cCust=''; _quitNow(); }},
+      {t:'إغلاق بدون حفظ (حذف الفاتورة)',fn:()=>{ cart=[]; _quitNow(); }},
+      {t:'رجوع'}]);
+  } else {
+    modal('إغلاق البرنامج',`<p>هل تريد إغلاق البرنامج؟</p>`,[{t:'نعم، إغلاق',big:1,fn:_quitNow},{t:'رجوع'}]);
+  }
+}
