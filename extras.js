@@ -537,3 +537,40 @@ function nextItemNo(){
     if(sv){ const f=sv.onclick; sv.onclick=function(ev){ if(!document.getElementById('f_no').value.trim()) document.getElementById('f_no').value=nextItemNo(); return f.call(this,ev); }; }
   };
 })();
+
+/* ===== تصنيفات متعددة للمادة (شجرة بمربعات صح) + إضافة تصنيف من نافذة المادة ===== */
+function ctTreeHtml(checked){
+  const walk=(p,l)=>db.categories.filter(c=>(c.parent||'')===p).map(c=>`<label style="display:flex;align-items:center;gap:6px;padding:3px 0;padding-right:${l*18}px;cursor:pointer"><input type="checkbox" class="ctk" value="${c.id}" style="width:auto" ${checked.has(c.id)?'checked':''}>${l?'↳ ':'📁 '}${esc(c.name)}</label>`+walk(c.id,l+1)).join('');
+  return walk('',0)||'<div class="muted">لا توجد تصنيفات بعد — أضف أول تصنيف من الأسفل</div>';
+}
+function ctChecked(){ return new Set([...document.querySelectorAll('#ct_tree .ctk:checked')].map(x=>x.value)); }
+function ctRender(chk){ document.getElementById('ct_tree').innerHTML=ctTreeHtml(chk); const p=document.getElementById('ct_par'); if(p){ const v=p.value; p.innerHTML=catOptions(v,true).replace('— بدون تصنيف —','— تصنيف رئيسي —'); p.value=v; } }
+function ctAdd(){
+  const nm=document.getElementById('ct_new'); const n=nm.value.trim(); if(!n) return nm.focus();
+  const par=document.getElementById('ct_par').value||'';
+  const c={id:uid(),name:n,parent:par,img:'',color:'',names:{},zd:1,zdt:Date.now()}; db.categories.push(c); save();
+  const chk=ctChecked(); chk.add(c.id); nm.value=''; ctRender(chk);
+}
+(function(){
+  const o2=itemForm;
+  itemForm=function(id,pb,after){
+    o2(id,pb,after);
+    const old=document.getElementById('f_ct'); if(!old) return;
+    const it=id?itemById(id):null; const chk=new Set(it?[it.cat].concat(it.cats||[]).filter(Boolean):(typeof selCat!=='undefined'&&selCat?[selCat]:[]));
+    const lb=old.closest('label');
+    const box=document.createElement('div'); box.className='box'; box.style.cssText='flex:1 1 100%;margin:0';
+    box.innerHTML=`<h3 style="margin:0 0 6px">التصنيفات — ضع ✔ على كل تصنيف تظهر فيه المادة</h3><input type="hidden" id="f_ct" value="">
+      <div id="ct_tree" class="scroll" style="max-height:170px;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:6px 10px;background:#fff"></div>
+      <div class="bar" style="margin-top:6px"><input id="ct_new" class="grow" placeholder="اسم تصنيف جديد (مثال: معلبات ثم فول داخلها)"><select id="ct_par"></select><button type="button" onclick="ctAdd()">+ إضافة تصنيف</button></div>
+      <div class="muted">أول تصنيف تحدده هو التصنيف الأساسي. المادة بتظهر بكل التصنيفات المحددة بالكاشير وبالمواد.</div>`;
+    lb.replaceWith(box); ctRender(chk);
+    const sv=document.querySelector('#mfoot button.big');
+    if(sv){ const f=sv.onclick; sv.onclick=function(ev){
+        const ids=[...document.querySelectorAll('#ct_tree .ctk:checked')].map(x=>x.value);
+        document.getElementById('f_ct').value=ids[0]||'';
+        const before=db.items.length; const r=f.call(this,ev);
+        const o=id?itemById(id):db.items[db.items.length-1];
+        if(o&&(id||db.items.length>before)){ o.cats=ids.slice(1); if(typeof save==='function') save(); }
+        return r; }; }
+  };
+})();

@@ -279,6 +279,7 @@ const itemById=id=>db.items.find(i=>i.id===id);
 const catById=id=>db.categories.find(c=>c.id===id);
 function catPath(id){const p=[];let c=catById(id);while(c){p.unshift(c.name);c=catById(c.parent)}return p.join(' / ')}
 function catDescendants(id){const r=[id];db.categories.filter(c=>c.parent===id).forEach(c=>r.push(...catDescendants(c.id)));return r}
+const inCat=(i,id)=>i.cat===id||(Array.isArray(i.cats)&&i.cats.includes(id));
 function catOptions(sel,withAll){
   let o=withAll?'<option value="">— بدون تصنيف —</option>':'';
   const walk=(parent,lvl)=>db.categories.filter(c=>(c.parent||'')===parent).forEach(c=>{
@@ -528,7 +529,7 @@ function importApply(recs,doStock){
   save(); return {add,upd};
 }
 /* لصاقات الأسعار */
-function curItemList(){ let list=db.items; if(selCat){ const ids=catDescendants(selCat); list=list.filter(i=>ids.includes(i.cat)); } if(itemQ.trim()){ const q=itemQ.trim().toLowerCase(); list=list.filter(i=>(i.name||'').toLowerCase().includes(q)||(i.barcode||'').includes(q)); } return list; }
+function curItemList(){ let list=db.items; if(selCat){ const ids=catDescendants(selCat); list=list.filter(i=>ids.some(d=>inCat(i,d))); } if(itemQ.trim()){ const q=itemQ.trim().toLowerCase(); list=list.filter(i=>(i.name||'').toLowerCase().includes(q)||(i.barcode||'').includes(q)); } return list; }
 
 /* ملصقات الرف — طابعة Citizen CL-S621II: ملصق طولي، الاسم بطول الملصق + باركود + سعر كبير + اسم المحل */
 function printShelfLabels(){
@@ -664,7 +665,7 @@ function tilesRender(){
   const subs=!cashCat?db.categories.filter(c=>!c.parent):(all?[]:db.categories.filter(c=>c.parent===cashCat));
   h+=subs.map(c=>tile('fold',tileCss(c.color,'#111111'),`cashCat='${c.id}';tilesRender()`,c.img,catName(c))).join('');
   if(!cashCat) h+=tile('fold','background:#111;color:#fff',`cashCat='*';tilesRender()`,'','كل المواد');
-  const items=!cashCat?db.items.filter(i=>i.quick):(all?db.items:db.items.filter(i=>i.cat===cashCat));
+  const items=!cashCat?db.items.filter(i=>i.quick):(all?db.items:db.items.filter(i=>inCat(i,cashCat)));
   h+=items.map(i=>tile('',tileCss(i.qcolor),`tileItem('${i.id}')`,i.img,dispName(i),fmt(curPrice(i))+(i.weighed?'/kg':'')+(isSale(i)?' ★':''))).join('');
   g.innerHTML=h||'<div class="muted" style="padding:20px;grid-column:1/-1">لا توجد أزرار. فعّل «إظهار في الشاشة الرئيسية» لمادة، أو افتح تصنيفاً.</div>';
 }
@@ -1126,10 +1127,10 @@ function catColor(){ if(!selCat) return alert('اختر تصنيفاً أولا�
 function catRename(){ if(!selCat) return alert('اختر تصنيفاً أولاً'); const c=catById(selCat);
   modal('تعديل التصنيف',`<label class="f"><span>الاسم</span><input id="cn" value="${esc(c.name)}"></label><span>الصورة</span>${imgBox(c.img)}`,[{t:'حفظ',big:1,fn:()=>{c.name=val('cn').trim()||c.name;c.img=window._img;c.zd=1;c.zdt=Date.now();save();vItems();}},{t:'إلغاء'}]); }
 function catDel(){ if(!selCat) return alert('اختر تصنيفاً أولاً');
-  if(db.categories.some(c=>c.parent===selCat)||db.items.some(i=>i.cat===selCat)) return alert('لا يمكن حذف تصنيف فيه تصنيفات فرعية أو مواد');
+  if(db.categories.some(c=>c.parent===selCat)||db.items.some(i=>inCat(i,selCat))) return alert('لا يمكن حذف تصنيف فيه تصنيفات فرعية أو مواد');
   if(!confirm('حذف التصنيف؟')) return; db.categories=db.categories.filter(c=>c.id!==selCat); selCat=''; save(); vItems(); }
 function itemsRender(){
-  let list=db.items; if(selCat){ const ids=catDescendants(selCat); list=list.filter(i=>ids.includes(i.cat)); }
+  let list=db.items; if(selCat){ const ids=catDescendants(selCat); list=list.filter(i=>ids.some(d=>inCat(i,d))); }
   if(itemQ.trim()){ const q=itemQ.trim().toLowerCase(); list=list.filter(i=>(i.name||'').toLowerCase().includes(q)||(i.barcode||'').includes(q)); }
   $('#icount').textContent=list.length+' مادة';
   $('#itable').innerHTML=`<tr><th>الرقم</th><th>الباركود</th><th>الاسم</th><th>التصنيف</th><th>الوحدة</th><th class="n">الشراء</th><th class="n">البيع / عرض / ضريبة</th><th>الموقع</th><th class="n">المخزون</th><th></th></tr>`+
