@@ -222,6 +222,8 @@ tbody tr:hover td,table tr:hover td{background:#eaf2fd}
 #top .brand,.pbrand{gap:8px;border-left:0!important}
 .pwt{background:linear-gradient(#8f1f2e,#5c0f1b)!important;color:#fff!important;font-weight:bold!important;border:1px solid #3d0911;box-shadow:inset 0 2px 5px rgba(0,0,0,.45)}
 .pwt #pwv{font-weight:bold;color:#fff;font-size:26px}
+.pco{flex:1;min-width:0;height:46px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 14px;background:linear-gradient(#ffffff,#d8e6fa);border:1px solid #7ea3d8;border-radius:10px;box-shadow:0 3px 6px rgba(8,30,80,.45),inset 0 1px 0 #fff,inset 0 -2px 3px rgba(31,85,168,.25);color:#123a7a;font-size:17px;overflow:hidden}
+.pco img{height:36px;max-width:90px;object-fit:contain}.pco b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #updbar{background:linear-gradient(#f7b32b,#e18700)!important;color:#2b1a00!important}
 </style>
 </head>
@@ -622,6 +624,7 @@ function vCashier(){
      <button class="pb ico" onclick="posMenu()">☰</button>
      <div class="pbrand"><span class="blogo"></span><span class="bname">MBG Accounting</span></div>
      <button class="pb" onclick="custPick()">👤 <span id="pcust"></span></button>
+     <div class="pco">${st.logo?`<img src="${st.logo}">`:''}<b>${esc(st.company)}</b></div>
      <div class="pscale"><button class="pb" title="Zero" onclick="scaleZeroSet()">&gt;0&lt;</button><button class="pb" title="Tare" onclick="scaleTareSet()">&gt;T&lt;</button><div class="pwt"><span id="pwv">0.000</span> kg</div><button class="pb" id="scaleBtn" onclick="scaleConnect()">⚖</button></div>
      <div class="pinfo"><div>${esc(whName(cu.wh))}</div><div>${esc(cu.name)}</div></div>
      <div class="pclock" id="pclock"></div>
