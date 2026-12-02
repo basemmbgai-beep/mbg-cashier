@@ -1,0 +1,6 @@
+{
+  "appId": "com.mbg.shelf",
+  "appName": "MBG رفوف",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}

@@ -1180,3 +1180,43 @@ function sharedDlg(){ const g=sharedGroups(); if(!g.length) return alert('لا �
   modal('🔗 مواد لها نفس الباركود ('+g.length+' مجموعة)',g.map((x,k)=>`<div style="border:1px solid #999;border-radius:8px;padding:6px;margin:6px 0"><b dir="ltr">${esc(x.code)}</b>${x.items.map(i=>`<div class="bar" style="margin:3px 0"><span class="grow" dir="auto">${esc(i.name)} <span class="muted">${esc(wtTxt(i,'ar'))} — ${fmt(curPrice(i))} — ${esc(i.itemNo||'')}</span></span><button onclick="closeModal();setTimeout(()=>{itemForm('${i.id}','',()=>{if(view==='items')itemsRender();});document.querySelector('#modal .win').classList.add('full');},0)">فتح</button></div>`).join('')}<div class="bar"><button class="big" onclick="unifyDlg(${JSON.stringify(x.items.map(i=>i.id)).replace(/"/g,'&quot;')},()=>{closeModal();setTimeout(sharedDlg,0)})">🔗 توحيد الكتابة</button></div></div>`).join(''),[{t:'إغلاق'}]);
   const w=document.querySelector('#modal .win'); if(w) w.classList.add('full'); }
 (function(){ const ov=vItems; vItems=function(){ ov.apply(this,arguments); const b=[...document.querySelectorAll('#main .bar button')].find(x=>/مادة جديدة/.test(x.textContent)); if(!b) return; const a=document.createElement('button'); a.textContent='🔗 مواد بنفس الباركود'; a.onclick=sharedDlg; b.parentElement.appendChild(a); }; })();
+
+/* ===== ربط تطبيق الرفوف (APK العمال) — سحابة Firebase منفصلة ===== */
+const shc=()=>{ db.shelf=db.shelf||{pid:'',key:''}; return db.shelf; };
+let _shAuth=null;
+async function shTok(){ const c=shc(); if(_shAuth&&Date.now()<_shAuth.exp-60000) return _shAuth.id; let r,j;
+  if(_shAuth&&_shAuth.refresh){ r=await fetch('https://securetoken.googleapis.com/v1/token?key='+c.key,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(_shAuth.refresh)}); j=await r.json(); if(r.ok){ _shAuth={id:j.id_token,refresh:j.refresh_token,exp:Date.now()+(+j.expires_in||3600)*1000}; return _shAuth.id; } }
+  r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+c.key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})}); j=await r.json();
+  if(!r.ok) throw new Error((j.error||{}).message||'تعذّر الدخول للسحابة'); _shAuth={id:j.idToken,refresh:j.refreshToken,exp:Date.now()+(+j.expiresIn||3600)*1000}; return _shAuth.id; }
+async function shReq(method,path,body,q){ const c=shc(); if(!c.pid||!c.key) throw new Error('أدخل Project ID و API Key أولاً'); const t=await shTok();
+  const r=await fetch('https://firestore.googleapis.com/v1/projects/'+c.pid+'/databases/(default)/documents'+path+(q?'?'+q:''),{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:body?JSON.stringify(body):undefined});
+  if(!r.ok){ const tx=await r.text().catch(()=>''); throw new Error(r.status===403?'لا صلاحية — راجع قواعد Firestore':(tx.slice(0,150)||'HTTP '+r.status)); } return r.json(); }
+async function shList(col){ let out=[],tok=''; for(let i=0;i<40;i++){ const j=await shReq('GET','/'+col,null,'pageSize=300'+(tok?'&pageToken='+encodeURIComponent(tok):'')); (j.documents||[]).forEach(d=>{ const o=zdoc(d); o.id=d.name.split('/').pop(); out.push(o); }); tok=j.nextPageToken; if(!tok) break; } return out; }
+async function shPushCatalog(){ const c=shc(); const ws=db.items.filter(i=>!i.off).map(it=>{ const nm=it.names||{}; return {update:{name:'projects/'+c.pid+'/databases/(default)/documents/catalog/'+it.id,fields:zfields({id:it.id,name:it.name||'',alt:[nm.nl,nm.en,nm.ar].filter(Boolean).join(' '),bc:it.barcode||'',bcs:(it.barcodes||[]).slice(0,10),price:+(curPrice(it)||0),no:it.itemNo||''})}}; });
+  for(let i=0;i<ws.length;i+=400) await shReq('POST',':commit',{writes:ws.slice(i,i+400)}); return ws.length; }
+async function shTaskSet(id,patch){ const f=zfields(patch); await shReq('PATCH','/tasks/'+id,{fields:f},Object.keys(patch).map(k=>'updateMask.fieldPaths='+k).join('&')); }
+let _shT=[],_shTab='print';
+async function shelfDlg(){
+  const c=shc();
+  modal('📱 تطبيق الرفوف (العمال)',`<div id="sh_in"></div>`,[{t:'إغلاق'}]);
+  const draw=()=>{ const L={print:'🖨 للطباعة',review:'📝 للمراجعة',count:'📦 الجرد'}; const arr=_shT.filter(t=>t.type===_shTab&&t.status!=='done').sort((a,b)=>(a.aisle||'').localeCompare(b.aisle||'',undefined,{numeric:true})||(a.shelf||'').localeCompare(b.shelf||'',undefined,{numeric:true}));
+    const cnt=k=>_shT.filter(t=>t.type===k&&t.status!=='done').length;
+    document.getElementById('sh_in').innerHTML=`<details ${c.pid?'':'open'} style="margin-bottom:8px"><summary>إعدادات السحابة</summary><div class="grid2"><div><label>Firebase Project ID</label><input id="sh_pid" dir="ltr" value="${esc(c.pid||'')}"></div><div><label>Web API Key</label><input id="sh_key" dir="ltr" value="${esc(c.key||'')}"></div></div><button id="sh_sv">حفظ</button></details>
+    <div class="bar"><button id="sh_push">⬆ إرسال المواد للتطبيق</button><button id="sh_pull">🔄 تحديث القوائم</button></div>
+    <div class="bar">${['print','review','count'].map(k=>`<button class="${_shTab===k?'big':''}" data-t="${k}">${L[k]} (${cnt(k)})</button>`).join('')}</div>
+    <div style="max-height:55vh;overflow:auto"><table class="tbl"><thead><tr><th>حارة</th><th>رف</th><th>المادة</th><th>${_shTab==='count'?'الكمية':'سعر الرف / النظام'}</th><th>العامل</th><th></th></tr></thead><tbody>${arr.map(t=>`<tr><td>${esc(t.aisle)}</td><td>${esc(t.shelf)}</td><td>${t.photo?`<img src="${t.photo}" style="height:38px;vertical-align:middle;border-radius:4px;cursor:pointer" data-ph="${t.id}"> `:''}${esc(t.itemName||t.newName||t.aiName||t.barcode||'؟')}${t.note?`<br><small>${esc(t.note)}</small>`:''}</td><td>${_shTab==='count'?esc(t.qty):(t.tagPrice==null?'—':t.tagPrice)+' / '+(t.sysPrice==null?'—':t.sysPrice)}</td><td>${esc(t.who||'')}</td><td style="white-space:nowrap">${_shTab==='print'&&t.item?`<button data-a="pr" data-id="${t.id}">طباعة</button>`:''}${_shTab==='review'?`<button data-a="new" data-id="${t.id}">مادة جديدة</button>`:''}${t.item?`<button data-a="ed" data-id="${t.id}">تعديل</button>`:''}<button data-a="done" data-id="${t.id}">✔ تم</button></td></tr>`).join('')||'<tr><td colspan=6>لا شيء</td></tr>'}</tbody></table></div>`;
+    const q=s=>document.querySelector(s);
+    q('#sh_sv').onclick=()=>{ c.pid=q('#sh_pid').value.trim(); c.key=q('#sh_key').value.trim(); _shAuth=null; save(); posToast('تم الحفظ'); };
+    q('#sh_push').onclick=async()=>{ try{ q('#sh_push').disabled=true; const n=await shPushCatalog(); posToast('أُرسلت '+n+' مادة للتطبيق'); }catch(e){ alert(e.message); } q('#sh_push').disabled=false; };
+    q('#sh_pull').onclick=load;
+    document.querySelectorAll('#sh_in [data-t]').forEach(b=>b.onclick=()=>{ _shTab=b.dataset.t; draw(); });
+    document.querySelectorAll('#sh_in [data-ph]').forEach(im=>im.onclick=()=>{ const w=window.open(); w.document.write('<img src="'+im.src+'" style="max-width:100%">'); });
+    document.querySelectorAll('#sh_in [data-a]').forEach(b=>b.onclick=async()=>{ const t=_shT.find(x=>x.id===b.dataset.id); if(!t) return; const a=b.dataset.a;
+      if(a==='done'){ try{ await shTaskSet(t.id,{status:'done'}); t.status='done'; draw(); }catch(e){ alert(e.message); } }
+      else if(a==='pr'){ const it=itemById(t.item); if(it) itemPrintDlg([it]); }
+      else if(a==='ed'){ if(itemById(t.item)) itemForm(t.item); }
+      else if(a==='new'){ itemForm(null,t.barcode||''); setTimeout(()=>{ const n=document.getElementById('f_nm'); if(n&&!n.value) n.value=t.newName||t.aiName||''; },60); } }); };
+  const load=async()=>{ try{ _shT=await shList('tasks'); }catch(e){ document.getElementById('sh_in').insertAdjacentHTML('afterbegin','<div style="color:#b00">'+esc(e.message)+'</div>'); } draw(); };
+  draw(); if(c.pid&&c.key) load(); }
+(function(){ const ov=vItems; vItems=function(){ ov.apply(this,arguments); const b=[...document.querySelectorAll('#main .bar button')].find(x=>/مادة جديدة/.test(x.textContent)); if(!b||document.getElementById('sh_btn')) return;
+  const a=document.createElement('button'); a.id='sh_btn'; a.textContent='📱 تطبيق الرفوف'; a.onclick=shelfDlg; b.parentElement.appendChild(a); }; })();

@@ -1,0 +1,128 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MBG رفوف</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial;background:#f3f5f4;color:#17211b}
+header{background:#1b5e3b;color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0;flex:1}header button{background:#ffffff22;color:#fff;border:0;border-radius:8px;padding:8px 10px;font-size:15px}
+main{padding:12px;max-width:640px;margin:auto}
+.big{display:block;width:100%;border:0;border-radius:14px;padding:22px;font-size:20px;font-weight:700;margin:10px 0;color:#fff;background:#1b5e3b}
+.big.b2{background:#1d4e89}.big.b3{background:#6b4b12}
+.card{background:#fff;border-radius:12px;padding:12px;margin:10px 0;box-shadow:0 1px 3px #0002}
+input,select,textarea{width:100%;font-size:17px;padding:11px;border:1px solid #bbb;border-radius:9px;margin:5px 0;font-family:inherit}
+label{font-size:14px;color:#555}
+.row{display:flex;gap:8px}.row>*{flex:1}
+button.p{background:#1b5e3b;color:#fff;border:0;border-radius:10px;padding:13px;font-size:17px;width:100%;margin:5px 0}
+button.s{background:#e6eae8;color:#222;border:0;border-radius:10px;padding:13px;font-size:17px;width:100%;margin:5px 0}
+button.o{background:#e08a00;color:#fff;border:0;border-radius:10px;padding:13px;font-size:17px;width:100%;margin:5px 0}
+.res{border-radius:14px;padding:18px;text-align:center;font-size:21px;font-weight:700;color:#fff;margin:10px 0}
+.ok{background:#1f9d4c}.bad{background:#d12b2b}.none{background:#e08a00}
+img.ph{max-width:100%;border-radius:10px;max-height:240px;display:block;margin:6px auto}
+.muted{color:#666;font-size:14px}.sm{font-size:14px}
+.it{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #eee;padding:8px 0}
+.tag{font-size:12px;background:#eef;border-radius:6px;padding:2px 7px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;display:none;z-index:9}
+</style></head><body>
+<header><button id="back" onclick="go('home')" style="display:none">◀</button><h1 id="ttl">MBG رفوف</h1><button onclick="go('set')">⚙</button></header>
+<main id="m"></main><div id="toast"></div>
+<script>
+/* ===== إعدادات محلية ===== */
+const LS=k=>{try{return JSON.parse(localStorage.getItem('shelf_'+k)||'null')}catch(e){return null}};
+const SV=(k,v)=>localStorage.setItem('shelf_'+k,JSON.stringify(v));
+let S=Object.assign({pid:'',key:'',ai:'',who:'',aisle:'',shelf:''},LS('cfg')||{});
+const $=s=>document.querySelector(s), esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
+/* ===== Firestore REST + دخول مجهول ===== */
+const FS=()=>`https://firestore.googleapis.com/v1/projects/${S.pid}/databases/(default)/documents`;
+function enc(v){if(v==null)return{nullValue:null};if(typeof v==='boolean')return{booleanValue:v};if(typeof v==='number')return Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v};if(typeof v==='string')return{stringValue:v};if(Array.isArray(v))return{arrayValue:{values:v.map(enc)}};const f={};for(const k in v)if(v[k]!==undefined)f[k]=enc(v[k]);return{mapValue:{fields:f}}}
+function dec(x){if(!x||'nullValue' in x)return null;if('booleanValue' in x)return x.booleanValue;if('integerValue' in x)return +x.integerValue;if('doubleValue' in x)return x.doubleValue;if('stringValue' in x)return x.stringValue;if('arrayValue' in x)return(x.arrayValue.values||[]).map(dec);if('mapValue' in x){const o={},f=x.mapValue.fields||{};for(const k in f)o[k]=dec(f[k]);return o}return null}
+const docOf=d=>{const o={id:d.name.split('/').pop()},f=d.fields||{};for(const k in f)o[k]=dec(f[k]);return o};
+let AUTH=LS('auth')||{};
+async function tok(){
+  if(AUTH.id&&Date.now()<AUTH.exp-60000)return AUTH.id;
+  let r,j;
+  if(AUTH.refresh){r=await fetch(`https://securetoken.googleapis.com/v1/token?key=${S.key}`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(AUTH.refresh)});j=await r.json();
+    if(r.ok){AUTH={id:j.id_token,refresh:j.refresh_token,exp:Date.now()+(+j.expires_in||3600)*1000};SV('auth',AUTH);return AUTH.id}}
+  r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${S.key}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})});j=await r.json();
+  if(!r.ok)throw new Error((j.error||{}).message||'تعذّر الدخول للسحابة');
+  AUTH={id:j.idToken,refresh:j.refreshToken,exp:Date.now()+(+j.expiresIn||3600)*1000};SV('auth',AUTH);return AUTH.id}
+async function fs(method,path,body,q){
+  if(!S.pid||!S.key)throw new Error('أدخل إعدادات السحابة أولاً (⚙)');
+  const t=await tok();const r=await fetch(`${FS()}/${path}${q?'?'+q:''}`,{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:body?JSON.stringify(body):undefined});
+  if(r.status===404&&method==='GET')return null;
+  if(!r.ok){const tx=await r.text().catch(()=>'');throw new Error(r.status===403?'لا صلاحية — تأكد من قواعد Firestore':tx.slice(0,140)||('HTTP '+r.status))}
+  return r.json()}
+async function listAll(c){let out=[],pt='';for(let i=0;i<40;i++){const j=await fs('GET',c,null,'pageSize=300'+(pt?'&pageToken='+encodeURIComponent(pt):''));((j&&j.documents)||[]).forEach(d=>out.push(docOf(d)));pt=j&&j.nextPageToken;if(!pt)break}return out}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+async function putTask(t){t.id=t.id||newId();t.at=Date.now();t.who=S.who;const f={};for(const k in t)if(t[k]!==undefined)f[k]=enc(t[k]);await fs('PATCH','tasks/'+t.id,{fields:f});return t}
+/* ===== كتالوج المواد (تنسخه نسخة الكمبيوتر) ===== */
+let CAT=LS('cat')||[];
+async function syncCat(q){try{const a=await listAll('catalog');if(a.length||!CAT.length){CAT=a;try{SV('cat',CAT)}catch(e){}}if(!q)toast('تم تحديث المواد: '+CAT.length)}catch(e){if(!q)toast(e.message)}}
+const normBc=b=>String(b||'').replace(/\D/g,'');
+function findBc(bc){bc=normBc(bc);if(!bc)return null;return CAT.find(i=>normBc(i.bc)===bc||(i.bcs||[]).some(x=>normBc(x)===bc))||null}
+function findName(n){n=String(n||'').trim().toLowerCase();if(!n)return[];const w=n.split(/\s+/).filter(x=>x.length>1);return CAT.map(i=>{const h=(i.name+' '+(i.alt||'')).toLowerCase();let s=0;w.forEach(x=>{if(h.includes(x))s++});return{i,s:w.length?s/w.length:0}}).filter(x=>x.s>=.6).sort((a,b)=>b.s-a.s).slice(0,6).map(x=>x.i)}
+/* ===== صورة → ضغط → Claude ===== */
+function readImg(file,max){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.7))};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
+async function askAI(imgs,extra){
+  if(!S.ai)throw new Error('ما في مفتاح ذكاء اصطناعي — أدخله بالإعدادات أو اكتب الباركود يدوياً');
+  const content=imgs.map(d=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:d.split(',')[1]}}));
+  content.push({type:'text',text:'أنت تساعد عامل رفوف في سوبرماركت هولندي. حلّل الصور (منتج على رف و/أو بطاقة سعر). أعد JSON فقط بدون أي نص آخر بهذا الشكل: {"name":"اسم المنتج كما على العبوة","brand":"","size":"الوزن أو الحجم","barcode":"أرقام الباركود إن ظهر وإلا فارغ","tag_price":رقم سعر بطاقة الرف باليورو أو null,"tag_barcode":"باركود على بطاقة الرف إن ظهر","tag_name":"اسم على البطاقة"}. '+(extra||'')});
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.ai,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:500,messages:[{role:'user',content}]})});
+  const j=await r.json();if(!r.ok)throw new Error((j.error||{}).message||'خطأ الذكاء الاصطناعي');
+  const tx=(j.content||[]).map(c=>c.text||'').join('');const m=tx.match(/\{[\s\S]*\}/);if(!m)throw new Error('لم أفهم رد الذكاء الاصطناعي');return JSON.parse(m[0])}
+/* ===== الشاشات ===== */
+const V=$('#m');let mode='',st={};
+function go(v){st=v==='home'?{}:st;({home,set:setScr,check:()=>flow('check'),count:()=>flow('count'),list:listScr})[v]();$('#back').style.display=v==='home'?'none':'';window.scrollTo(0,0)}
+function home(){$('#ttl').textContent='MBG رفوف';V.innerHTML=`<button class="big" onclick="go('check')">📷 فحص الرفوف والأسعار</button><button class="big b2" onclick="go('count')">📦 جرد المواد</button><button class="big b3" onclick="go('list')">🗂 قائمة ما أرسلته</button>
+<div class="muted" style="text-align:center">مواد محمّلة: ${CAT.length} • <a href="#" onclick="syncCat();return false">تحديث</a></div>`;}
+function setScr(){$('#ttl').textContent='الإعدادات';V.innerHTML=`<div class="card"><label>اسمك</label><input id="s_who" value="${esc(S.who)}">
+<label>Firebase Project ID (سحابة البرنامج)</label><input id="s_pid" value="${esc(S.pid)}" dir="ltr"><label>Firebase Web API Key</label><input id="s_key" value="${esc(S.key)}" dir="ltr">
+<label>مفتاح Claude API (للتعرّف على الصورة)</label><input id="s_ai" value="${esc(S.ai)}" dir="ltr" type="password"><button class="p" onclick="saveSet()">حفظ وتحديث المواد</button></div>`}
+async function saveSet(){S.who=$('#s_who').value.trim();S.pid=$('#s_pid').value.trim();S.key=$('#s_key').value.trim();S.ai=$('#s_ai').value.trim();SV('cfg',S);AUTH={};SV('auth',AUTH);await syncCat();go('home')}
+function flow(m){mode=m;st={imgs:[],loc:{aisle:S.aisle,shelf:S.shelf}};$('#ttl').textContent=m==='check'?'فحص الرف':'جرد المواد';draw()}
+function draw(){
+  const h=[];
+  h.push(`<div class="card"><div class="row"><div><label>رقم الحارة</label><input id="f_ai" value="${esc(st.loc.aisle)}" oninput="st.loc.aisle=S.aisle=this.value;SV('cfg',S)"></div><div><label>رقم الرف</label><input id="f_sh" value="${esc(st.loc.shelf)}" oninput="st.loc.shelf=S.shelf=this.value;SV('cfg',S)"></div></div></div>`);
+  h.push(`<div class="card"><button class="p" onclick="$('#cam').click()">📷 صوّر المادة${mode==='check'?' (ثم بطاقة السعر)':''}</button><input id="cam" type="file" accept="image/*" capture="environment" style="display:none" onchange="onPhoto(this)">${st.imgs.map(d=>`<img class="ph" src="${d}">`).join('')}
+<label>أو اكتب/الصق الباركود</label><div class="row"><input id="f_bc" inputmode="numeric" value="${esc(st.bc||'')}" dir="ltr"><button class="s" style="flex:0 0 90px" onclick="byBarcode()">بحث</button></div></div>`);
+  if(st.busy)h.push('<div class="card">⏳ جاري التعرّف…</div>');
+  if(st.err)h.push(`<div class="card" style="color:#b00">${esc(st.err)}</div>`);
+  if(st.ai)h.push(resultCard());
+  V.innerHTML=h.join('')}
+async function onPhoto(inp){const f=inp.files[0];if(!f)return;st.imgs.push(await readImg(f,1000));st.err='';
+  if(mode==='check'&&st.imgs.length===1&&!st.noTag){st.ask=true}
+  st.busy=true;draw();
+  try{st.ai=await askAI(st.imgs);if(!st.bc&&(st.ai.barcode||st.ai.tag_barcode))st.bc=st.ai.barcode||st.ai.tag_barcode;st.it=findBc(st.bc)||findName(st.ai.name)[0]||null;st.ai.cands=findName(st.ai.name)}catch(e){st.err=e.message}
+  st.busy=false;draw()}
+function byBarcode(){st.bc=$('#f_bc').value;const it=findBc(st.bc);st.err='';st.it=it;st.ai=st.ai||{name:'',tag_price:null};if(!it)st.err='الباركود غير موجود بالمواد — أرسله للمراجعة';draw()}
+function pickCand(id){st.it=CAT.find(x=>x.id===id);draw()}
+function money(n){return n==null||n===''?'—':'€'+Number(n).toFixed(2)}
+function resultCard(){
+  const a=st.ai,it=st.it;let h='<div class="card">';
+  h+=`<div class="sm muted">التعرّف: <b>${esc(a.name||'—')}</b> ${esc(a.size||'')} ${a.barcode?'• '+esc(a.barcode):''}</div>`;
+  if(it)h+=`<div class="it"><b>${esc(it.name)}</b><span>${money(it.price)}</span></div>`;
+  else h+='<div class="sm" style="color:#b00">المادة غير موجودة بقائمة المواد</div>';
+  if((a.cands||[]).length>1)h+='<div class="sm muted">مواد مشابهة:</div>'+a.cands.map(c=>`<div class="it" onclick="pickCand('${c.id}')"><span>${esc(c.name)}</span><span class="tag">${money(c.price)}</span></div>`).join('');
+  if(mode==='check'){
+    const tp=a.tag_price==null||a.tag_price===''?null:Number(a.tag_price);
+    h+=`<label>سعر بطاقة الرف (إن وُجدت) — عدّله إذا قرأ غلط</label><input id="f_tp" inputmode="decimal" value="${tp==null?'':tp}" oninput="st.ai.tag_price=this.value===''?null:parseFloat(this.value.replace(',','.'))">`;
+    h+=`<button class="s" onclick="verdict()">تحقق من السعر</button>`;
+    if(st.v){const v=st.v;h+=`<div class="res ${v.c}">${v.t}</div><button class="${v.c==='ok'?'p':'o'}" onclick="sendPrint()">🖨 أرسل للطباعة</button>`;
+      h+=`<button class="s" onclick="sendReview()">للمراجعة 📝</button>`}
+  }else{
+    h+=`<label>الكمية المعدودة</label><input id="f_q" inputmode="decimal" value="${esc(st.q||'')}" oninput="st.q=this.value"><button class="p" onclick="sendCount()">حفظ الجرد</button><button class="s" onclick="sendReview()">للمراجعة 📝</button>`}
+  return h+'</div>'}
+function verdict(){const a=st.ai,it=st.it;const tp=a.tag_price==null?null:Number(a.tag_price);
+  if(tp==null||isNaN(tp))st.v={c:'none',t:'لا يوجد سعر — هل تريد الطباعة؟',k:'noprice'};
+  else if(it&&Math.abs(Number(it.price)-tp)<0.005)st.v={c:'ok',t:'السعر مطابق — هل تريد الطباعة؟',k:'match'};
+  else st.v={c:'bad',t:'السعر غير مطابق'+(it?` (الرف ${money(tp)} / النظام ${money(it.price)})`:'')+' — هل تريد الطباعة؟',k:'mismatch'};
+  draw()}
+function base(type){const a=st.ai||{},it=st.it;return{type,item:it?it.id:'',itemName:it?it.name:'',barcode:st.bc||a.barcode||'',aiName:a.name||'',tagPrice:a.tag_price==null?null:Number(a.tag_price),sysPrice:it?Number(it.price):null,aisle:st.loc.aisle||'',shelf:st.loc.shelf||'',photo:st.imgs[0]?thumb(st.imgs[0]):'',status:'new',verdict:st.v?st.v.k:''}}
+function thumb(d){return d.length>240000?'':d}
+async function send(t,msg){try{await putTask(t);toast(msg);flow(mode)}catch(e){st.err=e.message;draw()}}
+function sendPrint(){send(base('print'),'أُرسل لقائمة الطباعة ✔')}
+async function sendReview(){const n=prompt('اسم المادة الجديد (اختياري)',st.ai&&st.ai.name||'');if(n===null)return;const t=base('review');t.newName=n;t.note=st.v?st.v.t:'';send(t,'أُرسل للمراجعة ✔')}
+function sendCount(){if(!st.q)return toast('اكتب الكمية');const t=base('count');t.qty=parseFloat(String(st.q).replace(',','.'));send(t,'حُفظ الجرد ✔')}
+async function listScr(){$('#ttl').textContent='ما أرسلته';V.innerHTML='<div class="card">⏳</div>';try{const a=(await listAll('tasks')).filter(t=>!S.who||t.who===S.who).sort((x,y)=>y.at-x.at).slice(0,60);const L={print:'طباعة',review:'مراجعة',count:'جرد'};
+  V.innerHTML='<div class="card">'+(a.map(t=>`<div class="it"><span>${esc(t.itemName||t.newName||t.aiName||t.barcode||'؟')}<br><span class="muted">ح${esc(t.aisle)} / ر${esc(t.shelf)}${t.qty!=null?' • كمية '+t.qty:''}</span></span><span class="tag">${L[t.type]||t.type}${t.status==='done'?' ✔':''}</span></div>`).join('')||'لا شيء')+'</div>'}catch(e){V.innerHTML=`<div class="card" style="color:#b00">${esc(e.message)}</div>`}}
+home();if(S.pid&&S.key)syncCat(true);
+</script></body></html>
