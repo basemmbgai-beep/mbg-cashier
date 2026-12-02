@@ -1573,7 +1573,7 @@ function loyGift(){ if(!loyCust) return posToast('امسح QR الزبون أو�
      if(loyCfg().write) (db.loyQ=db.loyQ||[]).push({sale:'gift',id:L.id,n}); save(); loyFlush(); try{ custUpdate(); }catch(e){} posToast('🎁 +'+n+' — '+L.name); }},{t:'إلغاء'}]); }
 
 /* ===== شاشة الدفع مثل الكاشير الهولندي: Contant / PIN + أوراق وقطع العملة كأزرار + الباقي ===== */
-const DEN_DEF={'€':{c:[.05,.1,.2,.5,1,2],n:[5,10,20,50,100,200]},'$':{c:[.01,.05,.1,.25,1],n:[1,5,10,20,50,100]},'£':{c:[.05,.1,.2,.5,1,2],n:[5,10,20,50]},'₺':{c:[.25,.5,1,5],n:[5,10,20,50,100,200]},'ل.س':{c:[],n:[10,50,100,200,500]},'ل.س قديمة':{c:[],n:[50,100,200,500,1000,2000,5000]},'ج.م':{c:[.25,.5,1],n:[5,10,20,50,100,200]}};
+const DEN_DEF={'€':{c:[.05,.1,.2,.5,1,2],n:[5,10,20,50,100,200]},'$':{c:[.01,.05,.1,.25,1],n:[1,2,5,10,20,50,100]},'£':{c:[.05,.1,.2,.5,1,2],n:[5,10,20,50]},'₺':{c:[.25,.5,1,5],n:[5,10,20,50,100,200]},'ل.س':{c:[],n:[10,50,100,200,500]},'ل.س قديمة':{c:[],n:[50,100,200,500,1000,2000,5000]},'ج.م':{c:[.25,.5,1],n:[5,10,20,50,100,200]}};
 const PAY_T={
  nl:{pick:'Kies biljet & munt',with:'Klant betaalt met',chg:'Wisselgeld',cash:'Contant',pin:'PIN',reset:'Annuleren',back:'Terug naar kassa',fin:'Afrekenen & Volgende klant',debt:'Op rekening',due:'Te betalen',rest:'Restant',recv:'Ontvangen',ret:'Terug aan klant',tot:'Totaal'},
  en:{pick:'Pick notes & coins',with:'Customer pays with',chg:'Change',cash:'Cash',pin:'Card',reset:'Reset',back:'Back to till',fin:'Checkout & Next customer',debt:'On account',due:'To pay',rest:'Remaining',recv:'Received',ret:'Give back',tot:'Total'},
