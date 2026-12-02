@@ -647,11 +647,11 @@ function vCashier(){
   $('#main').innerHTML=`<div class="pos">
    <div class="ptop">
      <button class="pb ico" onclick="posMenu()">☰</button>
-     <div class="pbrand">${st.logo?`<span class="blogo" style="width:auto;min-width:52px;padding:0 6px"><img src="${st.logo}" style="height:38px;max-width:110px;object-fit:contain"></span>`:'<span class="blogo"></span>'}<span class="bname" dir="auto">${esc(st.company||'MBG Accounting')}</span></div>
+     <div class="pbrand">${st.logo?`<span class="blogo" style="width:auto;min-width:52px;padding:0 6px"><img src="${st.logo}" style="height:38px;max-width:110px;object-fit:contain"></span>`:'<span class="blogo"></span>'}<span class="bname" dir="auto">${esc(st.company||'MBG Accounting')}</span><span class="bname" dir="auto" style="font-weight:600;font-size:15px;color:#1f55a8">👤 ${esc(cu.name)}</span></div>
      <button class="pb" onclick="custPick()">👤 <span id="pcust"></span></button>
      
      <div class="pscale"><button class="pb" title="Zero" onclick="scaleZeroSet()">&gt;0&lt;</button><button class="pb" title="Tare" onclick="scaleTareSet()">&gt;T&lt;</button><div class="pwt"><span id="pwv">0.000</span> kg</div><button class="pb" id="scaleBtn" onclick="scaleConnect()">⚖</button></div>
-     <div class="pinfo"><div>${esc(whName(cu.wh))}</div><div>${esc(cu.name)}</div></div>
+     <div class="pinfo"><div>${esc(whName(cu.wh))}</div></div>
      <div class="pclock" id="pclock"></div>
      <button class="pb ico" title="الإجماليات" onclick="vDay()">💰</button><button class="pb" title="طباعة بون قديم" onclick="vRecent()">🧾 بون قديم</button><button class="pb" title="إهداء نقاط للزبون" onclick="loyGift()">🎁 نقاط</button><button class="pb ico" title="كاميرا" onclick="camStart(cashierAdd)">📷</button><button class="pb ico" title="ملء الشاشة / عودة (F11)" onclick="window.api&&api.toggleFull&&api.toggleFull()">⛶</button>
    </div>
