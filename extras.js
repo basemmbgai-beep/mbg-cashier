@@ -1249,3 +1249,68 @@ async function shPoll(){ const c=shc(); if(!c.pid||!c.key||document.hidden&&0) r
 function shBadge(){ const b=document.getElementById('sh_btn'); if(b) b.textContent='📱 تطبيق الرفوف'+(_shNew?' 🔴'+_shNew:''); }
 setInterval(shPoll,30000); setTimeout(shPoll,5000);
 (function(){ const o=shelfDlg; shelfDlg=function(){ _shNew=0; shBadge(); return o.apply(this,arguments); }; const ov=vItems; vItems=function(){ ov.apply(this,arguments); shBadge(); }; })();
+
+/* ===== موافقة الموظف على تخفيض السعر التلقائي + سجل الأسعار (تقرير المدير وتاريخ الصنف) ===== */
+const plog=()=>(db.priceLog=db.priceLog||[]);
+function plAdd(it,o){ plog().push({id:uid(),time:nowStr(),ts:Date.now(),item:it.id,name:it.name||'',by:(typeof cu!=='undefined'&&cu&&cu.name)||'',oldP:o.oldP,newP:o.newP,oldC:o.oldC,newC:o.newC,src:o.src||'',sup:o.sup||'',auto:!!o.auto,kept:!!o.kept,prop:o.prop}); }
+const plSup=id=>{ const s=(db.suppliers||[]).find(x=>x.id===id); return s?s.name:''; };
+function plOv(html,closable,w){ let o=document.getElementById('plov'); if(!o){ o=document.createElement('div'); o.id='plov'; o.style.cssText='position:fixed;inset:0;z-index:96;background:rgba(10,20,40,.55);display:flex;align-items:center;justify-content:center;direction:rtl'; document.body.appendChild(o); }
+  o.innerHTML=`<div style="background:#fff;border-radius:14px;padding:14px;width:${w||820}px;max-width:95vw;max-height:92vh;overflow:auto;box-shadow:0 10px 40px #0006">${html}${closable?'<div class="bar" style="margin-top:10px"><button type="button" onclick="plClose()">إغلاق</button></div>':''}</div>`; return o; }
+function plClose(){ const o=document.getElementById('plov'); if(o) o.remove(); }
+function plApply(it,newP,o){ const oldP=it.price; it.price=r2(newP); it.zd=1; it.zdt=Date.now(); plAdd(it,{oldP,newP:it.price,oldC:o.oldC,newC:it.cost,src:o.src,sup:o.sup,auto:o.auto,prop:o.prop}); }
+/* خطوة لمادة واحدة: السعر القديم / الجديد / يدوي */
+function plStep(P,i,fin){ if(i>=P.length){ plClose(); save(); if(fin) fin(); return; } const p=P[i], it=p.it;
+  plOv(`<h3 style="margin:0 0 6px">⚠ سعر أقل من الحالي (${i+1} / ${P.length})</h3><div style="font-size:20px;font-weight:700;margin-bottom:6px">${esc(it.name)}</div>
+   <div class="muted" style="margin-bottom:10px">التكلفة الجديدة ${fmt(p.cost)}${cur()} — حسب نسبة الربح التلقائية يصبح السعر أقل من السعر الحالي.</div>
+   <div class="bar"><button type="button" id="pl_old" style="flex:1;font-size:20px;padding:16px">إبقاء القديم<br><b>${fmt(p.old)}${cur()}</b></button><button type="button" id="pl_new" class="big" style="flex:1;font-size:20px;padding:16px">السعر الجديد<br><b>${fmt(p.newP)}${cur()}</b></button></div>
+   <div class="bar" style="margin-top:10px"><label class="f grow"><span>أو اكتب سعراً يدوياً</span><input id="pl_man" inputmode="decimal" style="font-size:18px"></label><button type="button" id="pl_mb">تطبيق</button></div>
+   <div class="bar" style="margin-top:6px"><button type="button" id="pl_all">⏭ تجاهل الباقي (إبقاء القديم)</button></div>`,false,520);
+  const dec=(price,kept)=>{ p.done=true; if(kept){ plAdd(it,{oldP:p.old,newP:p.old,oldC:p.oldC,newC:it.cost,src:p.src,sup:p.sup,kept:true,prop:p.newP}); } else if(Math.abs(price-it.price)>0.004||true){ if(p.onChoose) p.onChoose(price); else plApply(it,price,{oldC:p.oldC,src:p.src,sup:p.sup,auto:price===p.newP,prop:p.newP}); } plStep(P,i+1,fin); };
+  document.getElementById('pl_old').onclick=()=>{ if(p.onChoose) p.onChoose(p.old,true); else dec(p.old,true); if(p.onChoose) plStep(P,i+1,fin); };
+  document.getElementById('pl_new').onclick=()=>dec(p.newP,false);
+  document.getElementById('pl_mb').onclick=()=>{ const v=num(document.getElementById('pl_man').value.replace(',','.')); if(!(v>0)) return alert('اكتب سعراً صحيحاً'); dec(v,false); };
+  document.getElementById('pl_all').onclick=()=>{ for(let k=i;k<P.length;k++){ if(P[k].onChoose) P[k].onChoose(P[k].old,true); else plAdd(P[k].it,{oldP:P[k].old,newP:P[k].old,oldC:P[k].oldC,newC:P[k].it.cost,src:P[k].src,sup:P[k].sup,kept:true,prop:P[k].newP}); } plClose(); save(); if(fin) fin(); }; }
+/* جدول الفاتورة */
+function plTable(P,title,fin){
+  plOv(`<h3 style="margin:0 0 6px">⚠ هناك أصناف جديدة بسعر أقل — ${esc(title||'')}</h3><div class="muted" style="margin-bottom:8px">لن يتغير أي سعر قبل موافقتك.</div>
+   <div style="max-height:52vh;overflow:auto"><table class="tbl"><thead><tr><th>المادة</th><th>التكلفة</th><th>السعر الحالي</th><th>السعر الجديد</th><th>الفرق</th></tr></thead><tbody>${P.map(p=>`<tr><td>${esc(p.it.name)}</td><td>${fmt(p.cost)}</td><td><b>${fmt(p.old)}</b></td><td style="color:#c0392b"><b>${fmt(p.newP)}</b></td><td>${fmt(r2(p.newP-p.old))}</td></tr>`).join('')}</tbody></table></div>
+   <div class="bar" style="margin-top:10px"><button type="button" class="big" id="pt_all">✔ عدّل الكل للأسعار الجديدة</button><button type="button" id="pt_one">مادة مادة…</button><button type="button" id="pt_none">✖ تجاهل الكل (إبقاء القديمة)</button></div>`,false,820);
+  document.getElementById('pt_all').onclick=()=>{ P.forEach(p=>plApply(p.it,p.newP,{oldC:p.oldC,src:p.src,sup:p.sup,auto:true,prop:p.newP})); plClose(); save(); if(fin) fin(); };
+  document.getElementById('pt_none').onclick=()=>{ P.forEach(p=>plAdd(p.it,{oldP:p.old,newP:p.old,oldC:p.oldC,newC:p.it.cost,src:p.src,sup:p.sup,kept:true,prop:p.newP})); plClose(); save(); if(fin) fin(); };
+  document.getElementById('pt_one').onclick=()=>plStep(P,0,fin); }
+/* فاتورة الشراء: ارفع تلقائياً / اطلب موافقة عند الخفض */
+(function(){ const o=purchStockIn; purchStockIn=function(p){ const oldC=new Map(p.lines.map(l=>{ const it=itemById(l.itemId); return [l.itemId,it?num(it.cost):0]; })); o.apply(this,arguments);
+  const P=[],src='فاتورة شراء #'+p.no,sup=plSup(p.supplierId);
+  p.lines.forEach(l=>{ const it=itemById(l.itemId); if(!it) return; it.lastSup=p.supplierId||it.lastSup; const g=it.pg&&pgById(it.pg); const oc=oldC.get(l.itemId); const old=num(it.price);
+    if(!g||!(num(l.cost)>0)){ if(oc!==num(l.cost)) plAdd(it,{oldP:old,newP:old,oldC:oc,newC:num(l.cost),src,sup}); return; }
+    const np=pgPrice(l.cost,g);
+    if(!(np>0)||Math.abs(np-old)<0.005){ if(oc!==num(l.cost)) plAdd(it,{oldP:old,newP:old,oldC:oc,newC:num(l.cost),src,sup}); }
+    else if(np>old) plApply(it,np,{oldC:oc,src,sup,auto:true,prop:np});
+    else P.push({it,old,newP:np,cost:num(l.cost),oldC:oc,src,sup}); });
+  if(P.length) setTimeout(()=>plTable(P,'فاتورة شراء #'+p.no),150); }; })();
+/* نموذج المادة: عدم خفض السعر قبل الموافقة */
+(function(){ const o=pgApply; pgApply=function(){ o.apply(this,arguments); const f=document.getElementById('f_pr'); if(!f||!window._plOld) return; const g=pgById((document.getElementById('f_pg')||{}).value); const np=num(f.value), old=window._plOld.price;
+  let h=document.getElementById('pg_hint'); if(!h){ h=document.createElement('div'); h.id='pg_hint'; h.style.cssText='color:#c0392b;font-size:12px'; f.parentElement.appendChild(h); }
+  if(g&&old>0&&np>0&&np<old-0.004){ window._plProp=np; f.value=old; h.textContent='السعر التلقائي الجديد '+fmt(np)+' أقل من الحالي '+fmt(old)+' — سيُطلب تأكيدك عند الحفظ'; if(typeof itemFormCalc==='function') itemFormCalc(); } else { window._plProp=null; h.textContent=''; } }; })();
+(function(){ const o8=itemForm; itemForm=function(id,pb,after){ window._plOld=null; window._plProp=null; window._plKept=null; const it=id?itemById(id):null; if(it) window._plOld={price:num(it.price),cost:num(it.cost)}; o8(id,pb,after); if(!it) return;
+  if(pgCanEdit()){ const mb=document.getElementById('mbody'); if(mb){ const b=document.createElement('button'); b.type='button'; b.textContent='📜 سجل الأسعار وتفاصيل الصنف'; b.style.margin='0 0 6px'; b.onclick=()=>plItemDlg(id); mb.insertBefore(b,mb.firstChild); } }
+  const sv=document.querySelector('#mfoot button.big'); if(!sv) return; const f=sv.onclick;
+  sv.onclick=function(ev){ const self=this, el=document.getElementById('f_pr'); const cur0=el?num(el.value):0; const pr=window._plProp;
+    const go=()=>{ const O=window._plOld; const r=f.call(self,ev); const n=itemById(id); if(window._plKept&&n){ plAdd(n,{oldP:O.price,newP:O.price,oldC:O.cost,newC:num(n.cost),src:'تعديل مادة',sup:plSup(n.lastSup),kept:true,prop:window._plKept}); window._plKept=null; } if(n&&O&&(Math.abs(num(n.price)-O.price)>0.004||Math.abs(num(n.cost)-O.cost)>0.004)){ plAdd(n,{oldP:O.price,newP:num(n.price),oldC:O.cost,newC:num(n.cost),src:'تعديل مادة',sup:plSup(n.lastSup),auto:!!pr&&Math.abs(num(n.price)-pr)<0.005,prop:pr}); save(); } return r; };
+    if(pr&&Math.abs(cur0-window._plOld.price)<0.005){ const O=window._plOld; plStep([{it,old:O.price,newP:pr,cost:num(document.getElementById('f_co').value),oldC:O.cost,src:'تعديل مادة',sup:plSup(it.lastSup),onChoose:(v,kept)=>{ el.value=v; window._plProp=kept?null:pr; if(typeof itemFormCalc==='function') itemFormCalc(); if(kept) window._plKept=pr; }}],0,()=>{ plClose(); go(); }); return false; }
+    return go(); }; }; })();
+/* سجل صنف + تقرير المدير */
+function plRows(L,withName){ return L.slice().sort((a,b)=>b.ts-a.ts).map(r=>`<tr><td>${esc(r.time)}</td>${withName?`<td>${esc(r.name)}</td>`:''}<td>${r.oldP==null?'—':fmt(r.oldP)}</td><td style="${r.kept?'':'font-weight:700'}">${r.kept?'<s>'+fmt(r.prop)+'</s> (رُفض)':fmt(r.newP)}</td><td>${r.oldC==null?'—':fmt(r.oldC)} → ${r.newC==null?'—':fmt(r.newC)}</td><td>${esc(r.sup)}</td><td>${esc(r.src)}${r.auto?' · تلقائي':''}</td><td>${esc(r.by)}</td></tr>`).join('')||'<tr><td colspan=8>لا توجد تعديلات مسجّلة</td></tr>'; }
+function plItemDlg(id){ const it=itemById(id); if(!it) return; const L=plog().filter(r=>r.item===id); const lp=(db.purchases||[]).filter(p=>p.lines.some(l=>l.itemId===id)).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+  const lastLine=lp&&lp.lines.find(l=>l.itemId===id);
+  plOv(`<h3 style="margin:0 0 8px">📜 ${esc(it.name)}</h3><div class="box" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:14px"><div>رقم الصنف: <b>${esc(it.itemNo||'')}</b></div><div>الباركود: <b>${esc(it.barcode||'')}</b></div><div>التصنيف: <b>${esc(catPath(it.cat||it.category||''))}</b></div><div>سعر البيع: <b>${fmt(it.price)}</b></div><div>التكلفة الحالية: <b>${fmt(it.cost)}</b></div><div>المخزون: <b>${esc(it.stock)}</b></div><div>آخر سعر شراء: <b>${lastLine?fmt(lastLine.cost):fmt(it.cost)}</b></div><div>آخر مورّد: <b>${esc(lp?plSup(lp.supplierId):plSup(it.lastSup))||'—'}</b></div><div>تاريخ آخر شراء: <b>${esc(lp?lp.date:(it.lastPurchase||''))||'—'}</b></div></div>
+   <h4 style="margin:10px 0 4px">تاريخ التعديلات</h4><div style="max-height:45vh;overflow:auto"><table class="tbl"><thead><tr><th>التاريخ</th><th>السعر القديم</th><th>السعر الجديد</th><th>التكلفة</th><th>المورّد</th><th>المصدر</th><th>بواسطة</th></tr></thead><tbody>${plRows(L,false)}</tbody></table></div>`,true,900); }
+function plReport(){ if(!pgCanEdit()) return alert('للمدير فقط');
+  const draw=()=>{ const q=(document.getElementById('plq')||{value:''}).value.trim().toLowerCase(), d1=(document.getElementById('pld')||{value:''}).value, only=(document.getElementById('plo')||{checked:false}).checked;
+    let L=plog().filter(r=>(!q||(r.name||'').toLowerCase().includes(q))&&(!d1||new Date(r.ts)>=new Date(d1))&&(!only||r.newP!==r.oldP||r.kept)); 
+    plOv(`<h3 style="margin:0 0 8px">📊 تقرير تعديل الأسعار (${L.length})</h3><div class="bar"><input id="plq" placeholder="بحث باسم المادة" value="${esc(q)}" class="grow"><label class="f"><span>من تاريخ</span><input type="date" id="pld" value="${esc(d1)}"></label><label><input type="checkbox" id="plo" ${only?'checked':''}> تغيّر السعر فقط</label></div>
+     <div style="max-height:60vh;overflow:auto"><table class="tbl"><thead><tr><th>التاريخ</th><th>المادة</th><th>السعر القديم</th><th>السعر الجديد</th><th>التكلفة</th><th>المورّد</th><th>المصدر</th><th>بواسطة</th></tr></thead><tbody>${plRows(L.slice(-800),true)}</tbody></table></div>`,true,1100);
+    ['plq','pld','plo'].forEach(i=>{ const e=document.getElementById(i); e.oninput=e.onchange=()=>{ const pos=e.selectionStart; draw(); const n=document.getElementById(i); n.focus&&n.focus(); try{ n.setSelectionRange(pos,pos); }catch(x){} }; }); };
+  draw(); }
+(function(){ const ov=vItems; vItems=function(){ ov.apply(this,arguments); if(!pgCanEdit()) return; const b=document.getElementById('sh_btn')||[...document.querySelectorAll('#main .bar button')].find(x=>/مادة جديدة/.test(x.textContent)); if(!b||document.getElementById('pl_btn')) return; const a=document.createElement('button'); a.id='pl_btn'; a.textContent='📊 تقرير تعديل الأسعار'; a.onclick=plReport; b.parentElement.appendChild(a); }; })();
+(function(){ const o=findDlg; findDlg=function(q0,keep){ o(q0,keep); const e=document.getElementById('f_ed'); if(!e||!pgCanEdit()||document.getElementById('f_hist')) return; const b=document.createElement('button'); b.id='f_hist'; b.textContent='📜 سجل الأسعار'; b.onclick=()=>{ const it=window._res&&window._res[_fSel]; if(it) plItemDlg((it.it||it).id); }; e.parentElement.insertBefore(b,e.nextSibling); }; })();
