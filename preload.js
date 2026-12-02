@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld('api', {
   openDrawer: (cfg) => ipcRenderer.invoke('drawer:open', cfg),
   printSilent: (o) => ipcRenderer.invoke('print:silent', o),
   toggleFull: () => ipcRenderer.invoke('win:fs'),
+  minimizeApp: () => ipcRenderer.invoke('win:min'),
   installUpdate: () => ipcRenderer.invoke('upd:install')
 });

@@ -1220,3 +1220,16 @@ async function shelfDlg(){
   draw(); if(c.pid&&c.key) load(); }
 (function(){ const ov=vItems; vItems=function(){ ov.apply(this,arguments); const b=[...document.querySelectorAll('#main .bar button')].find(x=>/مادة جديدة/.test(x.textContent)); if(!b||document.getElementById('sh_btn')) return;
   const a=document.createElement('button'); a.id='sh_btn'; a.textContent='📱 تطبيق الرفوف'; a.onclick=shelfDlg; b.parentElement.appendChild(a); }; })();
+
+/* ===== أزرار تصغير + خروج في كل الواجهات (تسجيل الدخول، التسجيل، اللغة…) ===== */
+function appMin(){ try{ if(window.api&&api.minimizeApp) api.minimizeApp(); else if(document.fullscreenElement) document.exitFullscreen(); }catch(e){} }
+function appExitAny(){ try{ if(typeof cu!=='undefined'&&cu&&typeof db!=='undefined') return appExit(); }catch(e){} if(confirm('هل تريد إغلاق البرنامج؟')) _quitNow(); }
+(function(){
+  const bx=document.createElement('div'); bx.id='wctl'; bx.style.cssText='position:fixed;top:8px;left:8px;z-index:9999;display:none;gap:6px;direction:ltr';
+  const mk=(t,tt,fn,bg)=>{ const b=document.createElement('button'); b.textContent=t; b.title=tt; b.className='noi18n'; b.style.cssText='width:44px;height:36px;border:0;border-radius:8px;font-size:18px;font-weight:700;color:#fff;cursor:pointer;background:'+bg; b.onclick=fn; return b; };
+  bx.appendChild(mk('—','تصغير',appMin,'#41618f')); bx.appendChild(mk('✕','إغلاق البرنامج',appExitAny,'#c0392b'));
+  const add=()=>document.body&&document.body.appendChild(bx);
+  const upd=()=>{ const top=document.getElementById('top')||document.body; let hasBar=false; try{ hasBar=!!(typeof cu!=='undefined'&&cu&&typeof session!=='undefined'&&session); }catch(e){} bx.style.display=hasBar?'none':'flex'; if(hasBar&&top&&!document.getElementById('top_min')){ const ex=[...document.querySelectorAll('button')].find(b=>/إغلاق البرنامج/.test(b.textContent)); if(ex){ const m=document.createElement('button'); m.id='top_min'; m.textContent='— تصغير'; m.onclick=appMin; ex.parentElement.insertBefore(m,ex); } } };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',add); else add();
+  new MutationObserver(()=>{ if(!bx.isConnected) add(); upd(); }).observe(document.documentElement,{childList:true,subtree:true}); setInterval(upd,800);
+})();

@@ -71,6 +71,7 @@ function createWindow() {
   win.maximize(); win.setFullScreen(true);
   win.webContents.on('before-input-event',(e,i)=>{ if(i.type==='keyDown'&&i.key==='F11'){ e.preventDefault(); win.setFullScreen(!win.isFullScreen()); } });
   ipcMain.removeHandler('win:fs'); ipcMain.handle('win:fs',()=>{ win.setFullScreen(!win.isFullScreen()); return win.isFullScreen(); });
+  ipcMain.removeHandler('win:min'); ipcMain.handle('win:min',()=>{ if(win.isFullScreen()) win.setFullScreen(false); win.minimize(); });
   win.loadFile('index.html');
   const ses = win.webContents.session;
   ses.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media' || perm === 'serial'));
