@@ -1141,7 +1141,7 @@ function findItems(q){ q=String(q||'').trim(); if(!q) return []; const out=[]; c
   db.items.forEach(it=>{ if(it.barcode===q&&!seen.has(it.id+'|')){ seen.add(it.id+'|'); out.push(it); } itemVariants(it).forEach(v=>{ if(v.barcode===q){ const k=it.id+'|'+(v.own?v.id:''); if(!seen.has(k)){ seen.add(k); out.push(itemView(it,v)); } } }); });
   return out; }
 function pickDup(list,qty){ window._res=list; window._qty=qty||1;
-  modal('هذا الباركود لأكثر من مادة — اختر',`<table>${list.map((it,i)=>`<tr style="cursor:pointer;font-size:20px" onclick="closeModal();pickRes(${i})"><td style="padding:12px" dir="auto"><b>${esc(it.name)}</b>${num(it.deposit)>0?' ♻':''} <span class="muted">${esc(wtTxt(it,'ar'))}</span><div class="muted" style="font-size:14px">${esc(catPath(it.cat)||'')} ${esc(it.itemNo||'')}</div></td><td class="n"><b>${fmt(curPrice(it))}</b>${num(it.deposit)>0?`<div style="font-size:14px;color:#b45309">♻ Statiegeld +${fmt(num(it.deposit))}${cur()}<br>= ${fmt(r2(curPrice(it)+num(it.deposit)))}${cur()}</div>`:`<div class="muted" style="font-size:14px">بدون Statiegeld</div>`}</td></tr>`).join('')}</table>`,[{t:'إغلاق'}]); }
+  modal('هذا الباركود لأكثر من مادة — اختر',`<table>${list.map((it,i)=>`<tr style="cursor:pointer;font-size:20px" onclick="closeModal();pickRes(${i})"><td style="padding:12px" dir="auto"><b>${esc(it.name)}</b>${num(it.deposit)>0?' ♻':''} <span class="muted">${esc(wtTxt(it,'ar'))}</span><div class="muted" style="font-size:14px">${esc(catPath(it.cat)||'')} ${esc(it.itemNo||'')}</div></td><td class="n"><b>${fmt(curPrice(it))}</b>${num(it.deposit)>0?`<div style="font-size:14px;color:#b45309">♻ ${depName()} +${fmt(num(it.deposit))}${cur()}<br>= ${fmt(r2(curPrice(it)+num(it.deposit)))}${cur()}</div>`:`<div class="muted" style="font-size:14px">بدون ${depName()}</div>`}</td></tr>`).join('')}</table>`,[{t:'إغلاق'}]); }
 const SC={buf:'',t:0,t0:0};
 function scFlash(el){ if(!el) return; const o=el.style.background; el.style.background='#b6f2c2'; setTimeout(()=>{ el.style.background=o; },900); }
 function scanInForm(code){ const bc=document.getElementById('f_bc'); if(!bc) return; const main=bc.value.trim();
@@ -1908,7 +1908,7 @@ function xfDlg(){
 function depSync(){
   if(typeof cart==='undefined'||!Array.isArray(cart)) return;
   const cur0=cart[sel]; const base=cart.filter(l=>!l.dep); const out=[];
-  base.forEach(l=>{ out.push(l); const it=l.itemId&&!l.weighed&&!l.dep?itemById(l.itemId):null; if(it&&num(it.deposit)>0&&l.qty){ const d=num(it.deposit); out.push({dep:true,depFor:l.itemId,name:'Statiegeld — '+(l.name||it.name),qty:l.qty,price:d,cost:d,vat:0,manual:true,noOffer:true,cl:false}); } });
+  base.forEach(l=>{ out.push(l); const it=l.itemId&&!l.weighed&&!l.dep?itemById(l.itemId):null; if(it&&num(it.deposit)>0&&l.qty){ const d=num(it.deposit); out.push({dep:true,depFor:l.itemId,name:depName()+' — '+(l.name||it.name),qty:l.qty,price:d,cost:d,vat:0,manual:true,noOffer:true,cl:false}); } });
   const had=cart.some(l=>l.dep); if(!had&&out.length===cart.length) return;
   cart=out; sel=cur0&&!cur0.dep?cart.indexOf(cur0):Math.min(sel,cart.length-1);
 }
@@ -1917,7 +1917,7 @@ function depSync(){
 (function(){ const o=payQuick; payQuick=function(){ try{ depSync(); }catch(e){} return o.apply(this,arguments); }; })();
 
 function dFold(lines){ const out=[]; (lines||[]).forEach((l,i)=>{ if(l.dep) return; const n=lines[i+1]; if(n&&n.dep&&n.depFor===l.itemId){ const d=num(n.price); out.push({...l,_li:i,_o:l,price:r2(num(l.price)+d),sum:r2(lineTotal(l)+lineTotal(n)),dn:{d,q:n.qty,t:r2(lineTotal(n))}}); } else out.push({...l,_li:i}); }); return out; }
-function dTxt(l,plain){ const n=l.dn; if(!n) return ''; const c=plain?(db.settings.currency||'€'):cur().trim(); return 'Statiegeld '+fmt(n.d)+'×'+n.q+' = '+fmt(n.t)+' '+c; }
+function dTxt(l,plain){ const n=l.dn; if(!n) return ''; const c=plain?(db.settings.currency||'€'):cur().trim(); return depName()+' '+fmt(n.d)+'×'+n.q+' = '+fmt(n.t)+' '+c; }
 function dNote(l){ return l.dn?`<div class="muted" style="font-size:12px">♻ ${dTxt(l)}</div>`:''; }
 function dWrap(l,html){ return html+(l.dn?`<div class="rs" style="font-size:10px">${dTxt(l)}</div>`:''); }
 function bcDepPair(bc,id,dp){ const o=db.items.filter(x=>x.barcode===bc&&x.id!==id); if(o.length!==1) return false; return (num(o[0].deposit)>0)!==(dp>0); }
@@ -1927,3 +1927,15 @@ function bcDepPair(bc,id,dp){ const o=db.items.filter(x=>x.barcode===bc&&x.id!==
   setTimeout(()=>{ const e=document.getElementById('aq_n'); if(e){ e.focus(); e.onkeydown=ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); const b=document.querySelector('#mfoot button.big'); if(b) b.click(); } }; } },50);
   return; }
   return o.apply(this,arguments); }; })();
+
+const DEP_NAMES=[[/germany|deutschland|alman|ألماني|austria|österreich|osterreich|avusturya|النمسا|switzerland|schweiz|isvi|سويسرا|liechtenstein/i,'Pfand'],
+ [/france|frans|fransa|فرنسا|luxemb|لوكسمبورغ|belgi.*fr|monaco/i,'Consigne'],
+ [/united kingdom|\buk\b|england|britain|ireland|ierland|إنجلترا|بريطانيا|ايرلندا|إيرلندا|united states|\busa\b|america|amerika|أمريكا|canada|كندا|australia|أستراليا|new zealand/i,'Deposit'],
+ [/denmark|danmark|denemarken|الدنمارك|sweden|sverige|zweden|السويد|norway|norge|noorwegen|النرويج/i,'Pant'],
+ [/finland|suomi|فنلندا/i,'Pantti'],[/estonia|إستونيا/i,'Pant'],[/lithuania|litauen|لتوانيا|ليتوانيا/i,'Užstatas'],
+ [/poland|polen|polska|بولندا/i,'Kaucja'],[/croatia|kroati|كرواتيا/i,'Povratna naknada'],
+ [/italy|italië|italie|italia|إيطاليا/i,'Cauzione'],[/spain|spanje|españa|espana|إسبانيا/i,'Depósito'],
+ [/turkey|türkiye|turkije|turkiye|تركيا/i,'Depozito'],
+ [/syria|سوريا|سورية|egypt|مصر|jordan|الأردن|lebanon|لبنان|iraq|العراق|saudi|السعود|emirates|الإمارات|kuwait|الكويت|qatar|قطر|morocco|المغرب|algeria|الجزائر|tunisia|تونس|libya|ليبيا/i,'وديعة العبوة'],
+ [/netherlands|nederland|holland|هولندا|belgium|belgië|belgie|بلجيكا/i,'Statiegeld']];
+function depName(){ const c=String((db&&db.settings&&db.settings.country)||'').trim(); if(!c) return 'Statiegeld'; const r=DEP_NAMES.find(x=>x[0].test(c)); return r?r[1]:'Deposit'; }

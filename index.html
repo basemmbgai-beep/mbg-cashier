@@ -1099,7 +1099,7 @@ function printPurchase(p){
   pa.innerHTML=`<h2 class="center">${esc(st.company)} — فاتورة شراء</h2>
    <div>رقم: <b>${p.no}</b> · التاريخ: ${p.date} · المورد: ${esc(sup?sup.name:'—')} · رقم فاتورة المورد: ${esc(p.ref||'')}</div><br>
    <table><tr><th>المادة</th><th class="n">الكمية</th><th class="n">سعر الشراء</th><th class="n">المجموع</th></tr>
-   ${p.lines.map(l=>`<tr><td>${esc(l.name)}</td><td class="n">${l.qty}</td><td class="n">${fmt(l.cost)}</td><td class="n">${fmt(l.qty*l.cost)}</td></tr>${l.dep>0?`<tr><td>&nbsp;&nbsp;Statiegeld</td><td class="n">${l.qty}</td><td class="n">${fmt(l.dep)}</td><td class="n">${fmt(l.qty*l.dep)}</td></tr>`:''}`).join('')}</table>
+   ${p.lines.map(l=>`<tr><td>${esc(l.name)}</td><td class="n">${l.qty}</td><td class="n">${fmt(l.cost)}</td><td class="n">${fmt(l.qty*l.cost)}</td></tr>${l.dep>0?`<tr><td>&nbsp;&nbsp;${depName()}</td><td class="n">${l.qty}</td><td class="n">${fmt(l.dep)}</td><td class="n">${fmt(l.qty*l.dep)}</td></tr>`:''}`).join('')}</table>
    <p>الإجمالي: <b>${fmt(p.total)}</b> · المدفوع: ${fmt(p.paid)} · المتبقي: ${fmt(p.total-p.paid)}</p>`;
   setTimeout(()=>window.print(),50);
 }
@@ -1209,7 +1209,7 @@ function itemForm(id,prefillBarcode,after){
    <div class="box"><h3>الأسعار والضريبة</h3><div class="bar"><label class="f grow"><span>سعر الشراء (بدون ضريبة)</span><input id="f_co" value="${it.cost}" oninput="itemFormCalc()"></label>
    <label class="f grow"><span>الضريبة (BTW)</span><select id="f_vt" onchange="itemFormCalc()"><option value="" ${vv===''?'selected':''}>افتراضي (${num(db.settings.vatRate)}%)</option>${vatList.map(v=>`<option value="${v}" ${vv!==''&&num(vv)===v?'selected':''}>${v}%</option>`).join('')}</select></label>
    <label class="f grow"><span>سعر البيع (${db.settings.vatMode==='excl'?'بدون':'شامل'} الضريبة${it.weighed?' — للكيلو':''})</span><input id="f_pr" value="${it.price}" oninput="itemFormCalc()"></label>
-   <label class="f grow"><span>Statiegeld (وديعة العبوة لكل وحدة — تُضاف للبيع، بدون ضريبة)</span><input id="f_dp" value="${it.deposit||''}" placeholder="0.00"><div class="bar" style="margin-top:4px"><button type="button" class="btn" onclick="$('#f_dp').value='0.15'">0.15 ${cur()}</button><button type="button" class="btn" onclick="$('#f_dp').value='0.25'">0.25 ${cur()}</button><button type="button" class="btn" onclick="$('#f_dp').value=''">✕</button></div></label></div>
+   <label class="f grow"><span>${depName()} (وديعة العبوة لكل وحدة — تُضاف للبيع، بدون ضريبة)</span><input id="f_dp" value="${it.deposit||''}" placeholder="0.00"><div class="bar" style="margin-top:4px"><button type="button" class="btn" onclick="$('#f_dp').value='0.15'">0.15 ${cur()}</button><button type="button" class="btn" onclick="$('#f_dp').value='0.25'">0.25 ${cur()}</button><button type="button" class="btn" onclick="$('#f_dp').value=''">✕</button></div></label></div>
    <div class="bar"><label class="f grow"><span>سعر العرض (فارغ = بدون)</span><input id="f_of" value="${it.offerPrice??''}" oninput="itemFormCalc()"></label><label class="f grow"><span>العرض من</span><input type="date" id="f_ofr" value="${esc(it.offerFrom||'')}"></label><label class="f grow"><span>العرض حتى</span><input type="date" id="f_oto" value="${esc(it.offerTo||'')}"></label></div>
    <label class="f"><span>عروض الكمية — مثال: 2=3.5 ; 3=5 (٢ بـ 3.5 و٣ بـ 5)</span><input id="f_bu" value="${esc(bundlesTxt(it))}"></label>
    <div class="muted" id="f_calc"></div></div>
@@ -1223,7 +1223,7 @@ function itemForm(id,prefillBarcode,after){
    <div class="bar"><label class="f grow"><span>الوزن/الحجم (رقم)</span><input id="f_wn" dir="ltr" value="${esc(it.weightNum||'')}"></label><label class="f grow"><span>وحدة الوزن/الحجم</span><select id="f_wu" dir="ltr"><option value=""></option>${WUNITS.map(u=>`<option value="${u[0]}" ${wuNorm(it.weightUnit)===u[0]?'selected':''}>${u[1]}</option>`).join('')}</select></label><label class="f grow"><span>المورد</span><input id="f_sup" value="${esc(it.supplier||'')}"></label></div>
    <input id="f_bcs" type="hidden" value="${esc((it.barcodes||[]).join(', '))}"><div class="box" id="vr_box"></div>
    <div class="bar"><label class="f grow"><span>الوصف — عربي</span><input id="f_dar" value="${esc((it.desc||{}).ar||'')}"></label><label class="f grow"><span>الوصف — هولندي</span><input id="f_dnl" value="${esc((it.desc||{}).nl||'')}"></label></div></details>
-   <div class="bar"><label class="f grow"><span>لون الزر في الكاشير</span>${palSel('f_qc',it.qcolor)}</label><label class="f grow"><span><input type="checkbox" id="f_qk" style="width:auto" ${it.quick?'checked':''}> إظهار في الشاشة الرئيسية</span></label><label class="f grow"><span><input type="checkbox" id="f_aq" style="width:auto" ${it.askQty?'checked':''}> يسأل عن العدد عند الضغط (مثل Statiegeld يدوي)</span></label></div>`,
+   <div class="bar"><label class="f grow"><span>لون الزر في الكاشير</span>${palSel('f_qc',it.qcolor)}</label><label class="f grow"><span><input type="checkbox" id="f_qk" style="width:auto" ${it.quick?'checked':''}> إظهار في الشاشة الرئيسية</span></label><label class="f grow"><span><input type="checkbox" id="f_aq" style="width:auto" ${it.askQty?'checked':''}> يسأل عن العدد عند الضغط (مثل ${depName()} يدوي)</span></label></div>`,
    [{t:'حفظ',big:1,fn:()=>{
       const bc=val('f_bc').trim(), nm=val('f_nm').trim(), plu=val('f_pl').trim();
       if(!nm) { alert('اكتب اسم المادة'); return false; }
@@ -1264,9 +1264,9 @@ function vPurchases(){
 }
 function pRender(){
   $('#pT').innerHTML=`<tr><th>#</th><th>المادة</th><th class="n" style="width:100px">الكمية</th><th class="n" style="width:120px">سعر الشراء</th><th class="n" style="width:120px">المجموع</th><th></th></tr>`+
-   pcart.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.name)}${pExtra(l,i)}${(()=>{const d=num((itemById(l.itemId)||{}).deposit); return d>0?`<div class="muted" style="font-size:12px">+ Statiegeld ${fmt(d)} × ${l.qty} = ${fmt(d*l.qty)}</div>`:'';})()}</td><td><input style="width:90px" class="n" value="${l.qty}" onchange="pcart[${i}].qty=num(this.value);pRender()"></td>
+   pcart.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.name)}${pExtra(l,i)}${(()=>{const d=num((itemById(l.itemId)||{}).deposit); return d>0?`<div class="muted" style="font-size:12px">+ ${depName()} ${fmt(d)} × ${l.qty} = ${fmt(d*l.qty)}</div>`:'';})()}</td><td><input style="width:90px" class="n" value="${l.qty}" onchange="pcart[${i}].qty=num(this.value);pRender()"></td>
    <td><input style="width:110px" class="n" value="${l.cost}" onchange="pcart[${i}].cost=num(this.value);pRender()"></td><td class="n">${fmt(l.qty*l.cost)}</td><td><button onclick="pcart.splice(${i},1);pRender()">✕</button></td></tr>`).join('');
-  $('#p_tot').innerHTML=fmt(pTotal())+cur()+(pDep()>0?`<div style="font-size:13px;font-weight:normal">منها Statiegeld ${fmt(pDep())}</div>`:'');
+  $('#p_tot').innerHTML=fmt(pTotal())+cur()+(pDep()>0?`<div style="font-size:13px;font-weight:normal">منها ${depName()} ${fmt(pDep())}</div>`:'');
 }
 function purchAdd(it){ const ex=pcart.find(l=>l.itemId===it.id); if(ex) ex.qty++; else pcart.push({itemId:it.id,name:it.name,qty:1,cost:it.cost,exp:'',sn:[]}); beep(true); pRender(); const s=$('#p_scan'); if(s) s.focus(); }
 function purchAddCode(raw){
