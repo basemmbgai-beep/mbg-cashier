@@ -1997,11 +1997,11 @@ const recAdd=id=>{ try{ localStorage.setItem('mbg_recent',JSON.stringify([id,...
 (function(){ const o=loginOk; loginOk=function(u){ if(u&&u.id) recAdd(u.id); return o.apply(this,arguments); }; })();
 function posLock(){ if(!cu) return; try{ closeModal(); }catch(e){} session=false; cu=null; boot(); }
 function lAvatar(u){ const ph=u.owner?db.settings.logo:u.photo; return `<div class="lav">${ph?`<img src="${ph}">`:esc((u.name||'?').trim().charAt(0).toUpperCase())}</div>`; }
-function loginTiles(showAll){
+function loginTiles(){
   const ac=db.account, all=[{id:'owner',name:ac.company.name,role:'manager',owner:1},...db.users];
-  const rec=recGet().map(id=>all.find(u=>u.id===id)).filter(Boolean).slice(0,4);
-  const list=(showAll||!rec.length)?all:rec;
-  $('#l_body').innerHTML=`<div class="ltiles">${list.map(u=>`<button class="ltile" onclick="pinOpen('${u.id}')">${lAvatar(u)}<b>${esc(u.name)}</b><small>${{manager:'مدير',accountant:'محاسب',cashier:'كاشير'}[u.role]||''}</small></button>`).join('')}</div>${(!showAll&&rec.length&&all.length>rec.length)?`<div class="center"><button onclick="loginTiles(true)">👥 كل الموظفين (${all.length})</button></div>`:''}`;
+  const rec=recGet(), rank=u=>{ const k=rec.indexOf(u.id); return k<0?99:k; };
+  const list=all.map((u,i)=>[u,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]);
+  $('#l_body').innerHTML=`<div class="ltiles lscroll">${list.map(u=>`<button class="ltile" onclick="pinOpen('${u.id}')">${lAvatar(u)}<b>${esc(u.name)}</b><small>${{manager:'مدير',accountant:'محاسب',cashier:'كاشير'}[u.role]||''}</small></button>`).join('')}</div>`;
   const sc=document.getElementById('l_scan'); if(sc) sc.focus();
 }
 function pinOpen(id){
