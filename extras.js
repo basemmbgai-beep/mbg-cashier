@@ -1004,10 +1004,11 @@ function itemView(it,v){ if(!v||!v.own) return it; return Object.assign({},it,v.
 function itemVariants(it){ const out=(it.variants||[]).slice(); (it.barcodes||[]).forEach(b=>{ if(b&&b!==it.barcode&&!out.some(v=>v.barcode===b)) out.push({id:'lg'+b,barcode:b,own:false,d:null}); }); return out; }
 const _fi0=findItem; findItem=function(q){ q=String(q).trim(); const m=_fi0(q); if(m) return m; if(!q) return null;
   for(const it of db.items){ const v=itemVariants(it).find(x=>x.barcode===q); if(v) return itemView(it,v); } return null; };
-const barcodeTaken=(b,exceptId)=>db.items.some(i=>i.id!==exceptId&&(i.barcode===b||itemVariants(i).some(v=>v.barcode===b)));
+const barcodeOwners=(b,exceptId)=>db.items.filter(i=>i.id!==exceptId&&(i.barcode===b||itemVariants(i).some(v=>v.barcode===b)));
+const barcodeTaken=(b,exceptId)=>barcodeOwners(b,exceptId).length>0;
 let _vr=[], _vrOpen=null;
 function vrSnap(){ const g=id=>{const e=document.getElementById(id);return e?e.value:'';}; const names={}; LANGS.forEach(l=>{ const v=g('f_nm_'+l.c).trim(); if(v) names[l.c]=v; });
-  return {name:g('f_nm').trim(),names,price:num(g('f_pr')),cost:num(g('f_co')),weightNum:g('f_wn').trim(),weightUnit:g('f_wu').trim(),unit:g('f_un')}; }
+  return {name:g('f_nm').trim(),names,price:num(g('f_pr')),cost:num(g('f_co')),weightNum:g('f_wn').trim(),weightUnit:g('f_wu').trim(),unit:g('f_un'),img:window._img||''}; }
 function vrSync(){ const e=document.getElementById('f_bcs'); if(e) e.value=_vr.map(v=>v.barcode).join(', '); }
 function vrRender(){ const b=document.getElementById('vr_box'); if(!b) return; vrSync();
   b.innerHTML=`<div class="bar"><b>الباركودات (${_vr.length+1})</b><input id="vr_new" dir="ltr" class="grow" placeholder="اكتب أو امسح باركود إضافي"><button id="vr_add" class="big">+ إضافة باركود</button><button id="vr_gen">توليد</button><button id="vr_out" ${_vr.length?'':'style="opacity:.45"'}>⇪ إخراج الكل لمواد جديدة</button></div>
@@ -1016,10 +1017,9 @@ function vrRender(){ const b=document.getElementById('vr_box'); if(!b) return; v
    ${v.own?`<div class="bar"><label class="f grow"><span>الاسم</span><input value="${esc(v.d.name)}" onchange="_vr[${i}].d.name=this.value;vrRender()"></label><label class="f"><span>السعر</span><input style="width:90px" value="${v.d.price}" onchange="_vr[${i}].d.price=num(this.value);vrRender()"></label><label class="f"><span>التكلفة</span><input style="width:90px" value="${v.d.cost}" onchange="_vr[${i}].d.cost=num(this.value)"></label><label class="f"><span>الوزن</span><input style="width:80px" dir="ltr" value="${esc(v.d.weightNum||'')}" onchange="_vr[${i}].d.weightNum=this.value.trim();vrRender()"></label><label class="f"><span>الوحدة</span><select onchange="_vr[${i}].d.weightUnit=this.value;vrRender()"><option value=""></option>${WUNITS.map(u=>`<option value="${u[0]}" ${wuNorm(v.d.weightUnit)===u[0]?'selected':''}>${u[1]}</option>`).join('')}</select></label></div>`:''}</div>`).join('')}`;
   document.getElementById('vr_add').onclick=vrAdd; document.getElementById('vr_gen').onclick=()=>{ document.getElementById('vr_new').value=genBarcode(); };
   document.getElementById('vr_out').onclick=vrOutForm; document.getElementById('vr_new').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); e.stopPropagation(); vrAdd(); } }; }
-function vrAdd(){ const e=document.getElementById('vr_new'); const b=e.value.trim(); if(!b) return e.focus();
-  const main=(document.getElementById('f_bc')||{}).value.trim(); if(b===main||_vr.some(v=>v.barcode===b)) return alert('هذا الباركود موجود أصلاً في هذه المادة');
-  if(barcodeTaken(b,window._vrId)) return alert('هذا الباركود مستخدم لمادة أخرى');
-  _vr.push({id:uid(),barcode:b,own:false,d:vrSnap()}); vrRender(); document.getElementById('vr_new').focus(); }
+function vrAdd(){ const e=document.getElementById('vr_new'); const b=e.value.trim(); if(!b) return e.focus(); vrAddCode(b); }
+function vrAddCode(b){ const main=(document.getElementById('f_bc')||{value:''}).value.trim(); if(b===main||_vr.some(v=>v.barcode===b)) return posToast('هذا الباركود موجود أصلاً في هذه المادة');
+  bcCheck(b,window._vrId,()=>{ _vr.push({id:uid(),barcode:b,own:false,d:vrSnap()}); vrRender(); const n=document.getElementById('vr_new'); if(n) n.focus(); }); }
 function vrOwn(i,on){ _vr[i].own=on; if(on&&!_vr[i].d) _vr[i].d=vrSnap(); vrRender(); }
 function vrDel(i){ if(!confirm('حذف هذا الباركود من المادة؟')) return; _vr.splice(i,1); vrRender(); }
 function newItemFromVariant(it,v){ const c=JSON.parse(JSON.stringify(it)); ['zid','zraw','zh','zd','zsd','zdt','zimg','batches','serials'].forEach(k=>delete c[k]);
@@ -1029,9 +1029,9 @@ function vrOutForm(){ if(!_vr.length) return; const it=window._vrId&&itemById(wi
   if(!confirm('سيتم إنشاء '+_vr.length+' مادة جديدة (لكل باركود مادة بنسخة كاملة ورقم صنف خاص، مخزونها 0) وحذف الباركودات الإضافية من هذه المادة. متابعة؟')) return;
   it.variants=_vr.map(v=>({...v})); it.barcodes=_vr.map(v=>v.barcode); const n=extractVariants(it).length; save(); _vr=[]; vrRender(); posToast('تم إنشاء '+n+' مادة جديدة'); }
 (function(){ const o7=itemForm;
-  itemForm=function(id,pb,after){ o7(id,pb,after); const box=document.getElementById('vr_box'); if(!box) return; const it=id?itemById(id):null; window._vrId=id||null;
+  itemForm=function(id,pb,after){ o7(id,pb,after); const box=document.getElementById('vr_box'); if(!box) return; const it=id?itemById(id):null; window._vrId=id||null; window._bcOK=new Set();
     _vr=it?itemVariants(it).map(v=>({...v,d:v.d?{...v.d}:null})):[]; vrRender();
-    const sv=document.querySelector('#mfoot button.big'); if(sv){ const f=sv.onclick; sv.onclick=function(ev){ const bc0=document.getElementById('f_bc').value.trim(); const r=f.call(this,ev); if(r===false) return r;
+    const sv=document.querySelector('#mfoot button.big'); if(sv){ const f=sv.onclick; sv.onclick=function(ev){ const bc0=document.getElementById('f_bc').value.trim(); if(bc0&&!window._bcOK.has(bc0)&&barcodeOwners(bc0,window._vrId).length){ const me=this; bcCheck(bc0,window._vrId,()=>{ window._bcOK.add(bc0); me.click(); }); return false; } const r=f.call(this,ev); if(r===false) return r;
       const saved=id?itemById(id):db.items.find(x=>x.barcode===bc0&&x.name===(document.getElementById('f_nm')||{value:''}).value.trim())||db.items[db.items.length-1];
       if(saved){ saved.variants=_vr.map(v=>({id:v.id,barcode:v.barcode,own:!!v.own,d:v.own?v.d:(v.d||null)})); saved.barcodes=_vr.map(v=>v.barcode); save(); } return r; }; }
   }; })();
@@ -1055,7 +1055,7 @@ function dupGroups(){
 }
 let _dupMode=false, _dupG=[];
 (function(){ const o=findList; findList=function(q){ if(_dupMode){ _dupG=dupGroups(); const flat=[]; _dupG.forEach((g,gi)=>g.forEach((it,k)=>{ flat.push(it); it._dg=gi+1; it._dk=k; })); return flat; } const r=o(q); const ex=[]; const z=String(q||'').trim();
-  const hit=z&&db.items.map(it=>{const v=itemVariants(it).find(x=>x.barcode===z); return v?itemView(it,v):null;}).filter(Boolean); if(hit&&hit.length) return hit;
+  const hit=z?findItems(z):[]; if(hit.length) return hit;
   r.forEach(it=>{ ex.push(it); (it.variants||[]).filter(v=>v.own).forEach(v=>ex.push(itemView(it,v))); }); return ex; }; })();
 (function(){ const o=findDlg; findDlg=function(q0,keep){ if(!keep) _dupMode=false; o(q0); const bar=document.getElementById('f_ed'); if(!bar) return; const b=document.createElement('button'); b.id='f_dup'; b.textContent=_dupMode?'↩ رجوع للبحث العادي':'🔍 بحث عن المكرر'; b.onclick=()=>{ _dupMode=!_dupMode; const q=document.getElementById('fq').value; findDlg(q,true); if(_dupMode){ const c=document.getElementById('fcnt'); if(c) c.textContent=_dupG.length+' مجموعة مشتبهة (مرتبة بجانب بعضها)'; } }; bar.parentElement.appendChild(b);
     if(_dupMode){ document.getElementById('fq').disabled=true; document.querySelectorAll('#fres tr[data-i]').forEach(tr=>{ const it=window._res[+tr.dataset.i]; if(it&&it._dk===0){ tr.style.borderTop='4px solid #1f5fd0'; } const c=tr.firstElementChild; if(c&&it&&it._dg) c.insertAdjacentHTML('afterbegin','<span class="muted">#'+it._dg+'</span> '); }); const c=document.getElementById('fcnt'); if(c) c.textContent=_dupG.length+' مجموعة مشتبهة (مرتبة بجانب بعضها)'; } }; })();
@@ -1109,3 +1109,42 @@ function itemPrintRun(){ const o=window._prRd(); db.settings.printCfg=o; save();
   return false; }
 (function(){ const o=findDlg; findDlg=function(q0,keep){ o(q0,keep); const e=document.getElementById('f_ed'); if(!e) return; const b=document.createElement('button'); b.id='f_pr'; b.textContent='🖨 طباعة ستيكر / كرت'; b.onclick=()=>{ if(_fSel<0||!window._res[_fSel]) return; const sel=window._res[_fSel]; const rest=window._res.filter(x=>x!==sel); window._prSel=0; itemPrintDlg([sel].concat(rest),document.getElementById('fq').value); }; e.after(b); findBtn(); }; })();
 (function(){ const o=findBtn; findBtn=function(){ o(); const on=_fSel>=0&&window._res&&window._res[_fSel]; const b=document.getElementById('f_pr'); if(b){ b.disabled=!on; b.style.opacity=on?1:.45; } }; })();
+
+
+/* ===== باركود مكرر: رسالة اختيار + مسح الباركود داخل نموذج المادة تلقائياً ===== */
+function bcCheck(code,exceptId,ok){
+  const owners=barcodeOwners(code,exceptId); if(!owners.length||(window._bcOK&&window._bcOK.has(code))) return ok();
+  document.getElementById('bcdup')&&document.getElementById('bcdup').remove();
+  const ov=document.createElement('div'); ov.id='bcdup'; ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:95;display:flex;align-items:center;justify-content:center;padding:14px';
+  const isNew=!exceptId; const close=()=>ov.remove();
+  const card=it=>`<div style="border:1px solid #999;border-radius:8px;padding:8px;margin:6px 0;background:#f4f7ff;text-align:right"><b style="font-size:18px">${esc(it.name)}</b> <span class="muted">${esc(wtTxt(it,'ar'))}</span><div>السعر: <b>${fmt(curPrice(it))}</b> — رقم الصنف: ${esc(it.itemNo||it.serial||'')} — القسم: ${esc(catPath(it.cat)||'-')} — المخزون: ${stockIn(it,cu.wh)}</div><div class="bar" style="margin-top:6px"><button class="big" data-ed="${it.id}">✎ هذه نفس المادة — تعديل القديمة</button></div></div>`;
+  ov.innerHTML=`<div style="background:#fff;color:#111;border-radius:12px;max-width:640px;width:100%;max-height:92vh;overflow:auto;padding:14px" dir="rtl"><h3 style="margin:0 0 6px">⚠ الباركود <span dir="ltr">${esc(code)}</span> موجود لمادة أخرى</h3><div id="bcd_b"><div>المادة المسجّل عليها هذا الباركود:</div>${owners.map(card).join('')}
+   <div class="bar"><button id="bcd_allow">هي مادة مختلفة — اسمح بنفس الباركود</button><button id="bcd_back">رجوع</button></div></div></div>`;
+  document.body.appendChild(ov);
+  ov.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{ const id=b.dataset.ed; const o=itemById(id);
+    ov.querySelector('#bcd_b').innerHTML=`<p style="font-size:17px">${isNew?'هل تريد <b>إلغاء المادة الجديدة</b> (وكل ما كتبته فيها) وفتح المادة القديمة «'+esc(o.name)+'» لتعديلها؟':'هل تريد ترك تعديلات هذه المادة وفتح المادة القديمة «'+esc(o.name)+'» لتعديلها؟'}</p><div class="bar"><button class="big" id="bcd_yes">نعم، افتح القديمة</button><button id="bcd_no">لا، رجوع</button></div>`;
+    ov.querySelector('#bcd_yes').onclick=()=>{ close(); closeModal(); setTimeout(()=>{ itemForm(id,'',()=>{ if(view==='items') itemsRender(); }); const w=document.querySelector('#modal .win'); if(w) w.classList.add('full'); },0); };
+    ov.querySelector('#bcd_no').onclick=close; });
+  ov.querySelector('#bcd_allow').onclick=()=>{ (window._bcOK=window._bcOK||new Set()).add(code); close(); ok(); };
+  ov.querySelector('#bcd_back').onclick=close;
+}
+function findItems(q){ q=String(q||'').trim(); if(!q) return []; const out=[]; const seen=new Set();
+  db.items.forEach(it=>{ if(it.barcode===q&&!seen.has(it.id+'|')){ seen.add(it.id+'|'); out.push(it); } itemVariants(it).forEach(v=>{ if(v.barcode===q){ const k=it.id+'|'+(v.own?v.id:''); if(!seen.has(k)){ seen.add(k); out.push(itemView(it,v)); } } }); });
+  return out; }
+function pickDup(list,qty){ window._res=list; window._qty=qty||1;
+  modal('هذا الباركود لأكثر من مادة — اختر',`<table>${list.map((it,i)=>`<tr style="cursor:pointer;font-size:20px" onclick="closeModal();pickRes(${i})"><td style="padding:12px" dir="auto"><b>${esc(it.name)}</b> <span class="muted">${esc(wtTxt(it,'ar'))}</span><div class="muted" style="font-size:14px">${esc(catPath(it.cat)||'')} ${esc(it.itemNo||'')}</div></td><td class="n"><b>${fmt(curPrice(it))}</b></td></tr>`).join('')}</table>`,[{t:'إغلاق'}]); }
+const SC={buf:'',t:0,t0:0};
+function scFlash(el){ if(!el) return; const o=el.style.background; el.style.background='#b6f2c2'; setTimeout(()=>{ el.style.background=o; },900); }
+function scanInForm(code){ const bc=document.getElementById('f_bc'); if(!bc) return; const main=bc.value.trim();
+  if(code===main||_vr.some(v=>v.barcode===code)) return posToast('هذا الباركود موجود أصلاً في هذه المادة');
+  if(!main) bcCheck(code,window._vrId,()=>{ bc.value=code; scFlash(bc); vrRender(); posToast('تم كتابة الباركود'); });
+  else bcCheck(code,window._vrId,()=>{ _vr.push({id:uid(),barcode:code,own:false,d:vrSnap()}); vrRender(); scFlash(document.getElementById('vr_box')); posToast('تمت إضافة باركود جديد (نسخة من المادة)'); }); }
+document.addEventListener('keydown',e=>{
+  if(!document.getElementById('f_bc')||document.getElementById('modal').style.display!=='flex'||document.getElementById('bcdup')) return; if(e.ctrlKey||e.altKey||e.metaKey) return;
+  const now=performance.now();
+  if(e.key.length===1){ if(now-SC.t>80||!SC.buf){ SC.buf=''; SC.t0=now; } SC.buf+=e.key; SC.t=now; return; }
+  if(e.key==='Enter'&&SC.buf.length>=6&&now-SC.t<150&&(SC.t-SC.t0)/(SC.buf.length-1)<45){
+    e.preventDefault(); e.stopPropagation(); const code=SC.buf; SC.buf=''; const a=document.activeElement;
+    if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&typeof a.value==='string'&&a.value.endsWith(code)){ a.value=a.value.slice(0,-code.length); a.dispatchEvent(new Event('input',{bubbles:true})); }
+    scanInForm(code); }
+},true);

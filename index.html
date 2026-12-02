@@ -796,7 +796,8 @@ function cashierEnter(raw){
   const sl=findItem(q)?null:scaleLabel(q); if(sl) return cashierAdd(sl.it,sl.qty);
   let qty=1; const m=q.match(/^(\d+(?:[.,]\d+)?)\s*[*xX×]\s*(.+)$/); if(m){ qty=num(m[1]); q=m[2].trim(); } else if(pendQty){ qty=pendQty; }
   pendQty=0; qhintUpd();
-  const exact=findItem(q);
+  const exs=typeof findItems==='function'?findItems(q):[]; if(exs.length>1) return pickDup(exs,qty);
+  const exact=exs[0]||findItem(q);
   if(exact) return exact.weighed&&qty===1?weighedAdd(exact):cashierAdd(exact,qty);
   const res=searchItems(q);
   if(res.length===1) return res[0].weighed?weighedAdd(res[0]):cashierAdd(res[0],qty);
@@ -1217,7 +1218,7 @@ function itemForm(id,prefillBarcode,after){
    [{t:'حفظ',big:1,fn:()=>{
       const bc=val('f_bc').trim(), nm=val('f_nm').trim(), plu=val('f_pl').trim();
       if(!nm) { alert('اكتب اسم المادة'); return false; }
-      if(bc && db.items.some(x=>x.barcode===bc&&x.id!==id)){ alert('هذا الباركود مستخدم لمادة أخرى'); return false; }
+      if(bc && !(window._bcOK&&window._bcOK.has(bc)) && db.items.some(x=>x.barcode===bc&&x.id!==id)){ alert('هذا الباركود مستخدم لمادة أخرى'); return false; }
       if(plu && db.items.some(x=>x.plu&&num(x.plu)===num(plu)&&x.id!==id)){ alert('رمز الميزان مستخدم لمادة أخرى'); return false; }
       const op=val('f_of').trim(); if(op!==''&&num(op)>=num(val('f_pr'))){ alert('سعر العرض يجب أن يكون أقل من سعر البيع'); return false; }
       const o=it.id?it:{id:uid(),stocks:{},stock:0,serial:nextSerial()}; if(!o.serial) o.serial=nextSerial();
