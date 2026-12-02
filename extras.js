@@ -998,3 +998,64 @@ function findEdit(){ if(_fSel<0||!window._res[_fSel]) return; const it=window._r
   if(typeof can==='function'&&!can('items')&&!pgCanEdit()) return posToast('لا تملك صلاحية تعديل المواد');
   itemForm(it.id,'',()=>{ setTimeout(()=>findDlg(q),0); }); const w=document.querySelector('#modal .win'); if(w) w.classList.add('full'); }
 (function(){ const st=document.createElement('style'); st.textContent='#fres tr.fsel td{background:#1f5fd0!important;color:#fff!important}#fres tr.fsel .muted{color:#dde}#fres th{position:sticky;top:0;background:var(--bg,#eee)}'; document.head.appendChild(st); })();
+
+/* ===== باركودات متعددة داخل المادة (Uitvoeringen) ===== */
+function itemView(it,v){ if(!v||!v.own) return it; return Object.assign({},it,v.d||{},{_v:v.id,barcode:v.barcode,id:it.id,offerPrice:'',offerFrom:'',offerTo:'',bundles:[],fbuy:0,ffree:0}); }
+function itemVariants(it){ const out=(it.variants||[]).slice(); (it.barcodes||[]).forEach(b=>{ if(b&&b!==it.barcode&&!out.some(v=>v.barcode===b)) out.push({id:'lg'+b,barcode:b,own:false,d:null}); }); return out; }
+const _fi0=findItem; findItem=function(q){ q=String(q).trim(); const m=_fi0(q); if(m) return m; if(!q) return null;
+  for(const it of db.items){ const v=itemVariants(it).find(x=>x.barcode===q); if(v) return itemView(it,v); } return null; };
+const barcodeTaken=(b,exceptId)=>db.items.some(i=>i.id!==exceptId&&(i.barcode===b||itemVariants(i).some(v=>v.barcode===b)));
+let _vr=[], _vrOpen=null;
+function vrSnap(){ const g=id=>{const e=document.getElementById(id);return e?e.value:'';}; const names={}; LANGS.forEach(l=>{ const v=g('f_nm_'+l.c).trim(); if(v) names[l.c]=v; });
+  return {name:g('f_nm').trim(),names,price:num(g('f_pr')),cost:num(g('f_co')),weightNum:g('f_wn').trim(),weightUnit:g('f_wu').trim(),unit:g('f_un')}; }
+function vrSync(){ const e=document.getElementById('f_bcs'); if(e) e.value=_vr.map(v=>v.barcode).join(', '); }
+function vrRender(){ const b=document.getElementById('vr_box'); if(!b) return; vrSync();
+  b.innerHTML=`<div class="bar"><b>الباركودات (${_vr.length+1})</b><input id="vr_new" dir="ltr" class="grow" placeholder="اكتب أو امسح باركود إضافي"><button id="vr_add" class="big">+ إضافة باركود</button><button id="vr_gen">توليد</button><button id="vr_out" ${_vr.length?'':'style="opacity:.45"'}>⇪ إخراج الكل لمواد جديدة</button></div>
+   <div class="muted" style="margin:2px 0">الباركود الأساسي: <b dir="ltr">${esc((document.getElementById('f_bc')||{}).value||'')}</b> — كل باركود إضافي ينسخ معلومات المادة؛ علّم «معلومات مختلفة» لتعديل السعر أو الوزن أو الاسم له.</div>
+   ${_vr.map((v,i)=>`<div class="vrow" style="border:1px solid #bbb;border-radius:6px;padding:5px;margin:4px 0"><div class="bar" style="margin:0"><label><input type="checkbox" style="width:auto" ${v.own?'checked':''} onchange="vrOwn(${i},this.checked)"> معلومات مختلفة</label><b dir="ltr" class="grow">${esc(v.barcode)}</b>${v.own?`<span class="muted">${fmt(v.d.price)} ${esc(wtTxt(v.d,'ar'))}</span>`:'<span class="muted">نفس المادة</span>'}<button onclick="vrDel(${i})">✕</button></div>
+   ${v.own?`<div class="bar"><label class="f grow"><span>الاسم</span><input value="${esc(v.d.name)}" onchange="_vr[${i}].d.name=this.value;vrRender()"></label><label class="f"><span>السعر</span><input style="width:90px" value="${v.d.price}" onchange="_vr[${i}].d.price=num(this.value);vrRender()"></label><label class="f"><span>التكلفة</span><input style="width:90px" value="${v.d.cost}" onchange="_vr[${i}].d.cost=num(this.value)"></label><label class="f"><span>الوزن</span><input style="width:80px" dir="ltr" value="${esc(v.d.weightNum||'')}" onchange="_vr[${i}].d.weightNum=this.value.trim();vrRender()"></label><label class="f"><span>الوحدة</span><select onchange="_vr[${i}].d.weightUnit=this.value;vrRender()"><option value=""></option>${WUNITS.map(u=>`<option value="${u[0]}" ${wuNorm(v.d.weightUnit)===u[0]?'selected':''}>${u[1]}</option>`).join('')}</select></label></div>`:''}</div>`).join('')}`;
+  document.getElementById('vr_add').onclick=vrAdd; document.getElementById('vr_gen').onclick=()=>{ document.getElementById('vr_new').value=genBarcode(); };
+  document.getElementById('vr_out').onclick=vrOutForm; document.getElementById('vr_new').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); e.stopPropagation(); vrAdd(); } }; }
+function vrAdd(){ const e=document.getElementById('vr_new'); const b=e.value.trim(); if(!b) return e.focus();
+  const main=(document.getElementById('f_bc')||{}).value.trim(); if(b===main||_vr.some(v=>v.barcode===b)) return alert('هذا الباركود موجود أصلاً في هذه المادة');
+  if(barcodeTaken(b,window._vrId)) return alert('هذا الباركود مستخدم لمادة أخرى');
+  _vr.push({id:uid(),barcode:b,own:false,d:vrSnap()}); vrRender(); document.getElementById('vr_new').focus(); }
+function vrOwn(i,on){ _vr[i].own=on; if(on&&!_vr[i].d) _vr[i].d=vrSnap(); vrRender(); }
+function vrDel(i){ if(!confirm('حذف هذا الباركود من المادة؟')) return; _vr.splice(i,1); vrRender(); }
+function newItemFromVariant(it,v){ const c=JSON.parse(JSON.stringify(it)); ['zid','zraw','zh','zd','zsd','zdt','zimg','batches','serials'].forEach(k=>delete c[k]);
+  Object.assign(c,v&&v.own&&v.d?v.d:{}); Object.assign(c,{id:uid(),barcode:v.barcode,barcodes:[],variants:[],stocks:{},stock:0,serial:nextSerial(),itemNo:nextItemNo(),zd:1,zdt:Date.now()}); db.items.push(c); return c; }
+function extractVariants(it){ const vs=itemVariants(it); const out=vs.map(v=>newItemFromVariant(it,v)); it.variants=[]; it.barcodes=[]; it.zd=1; return out; }
+function vrOutForm(){ if(!_vr.length) return; const it=window._vrId&&itemById(window._vrId); if(!it) return alert('احفظ المادة أولاً ثم أخرج الباركودات');
+  if(!confirm('سيتم إنشاء '+_vr.length+' مادة جديدة (لكل باركود مادة بنسخة كاملة ورقم صنف خاص، مخزونها 0) وحذف الباركودات الإضافية من هذه المادة. متابعة؟')) return;
+  it.variants=_vr.map(v=>({...v})); it.barcodes=_vr.map(v=>v.barcode); const n=extractVariants(it).length; save(); _vr=[]; vrRender(); posToast('تم إنشاء '+n+' مادة جديدة'); }
+(function(){ const o7=itemForm;
+  itemForm=function(id,pb,after){ o7(id,pb,after); const box=document.getElementById('vr_box'); if(!box) return; const it=id?itemById(id):null; window._vrId=id||null;
+    _vr=it?itemVariants(it).map(v=>({...v,d:v.d?{...v.d}:null})):[]; vrRender();
+    const sv=document.querySelector('#mfoot button.big'); if(sv){ const f=sv.onclick; sv.onclick=function(ev){ const bc0=document.getElementById('f_bc').value.trim(); const r=f.call(this,ev); if(r===false) return r;
+      const saved=id?itemById(id):db.items.find(x=>x.barcode===bc0&&x.name===(document.getElementById('f_nm')||{value:''}).value.trim())||db.items[db.items.length-1];
+      if(saved){ saved.variants=_vr.map(v=>({id:v.id,barcode:v.barcode,own:!!v.own,d:v.own?v.d:(v.d||null)})); saved.barcodes=_vr.map(v=>v.barcode); save(); } return r; }; }
+  }; })();
+(function(){ const ov=vItems; vItems=function(){ ov.apply(this,arguments); if(!pgCanEdit()) return; const b=[...document.querySelectorAll('#main .bar button')].find(x=>/مادة جديدة/.test(x.textContent)); if(!b) return;
+  const a=document.createElement('button'); a.textContent='⇪ إخراج الباركودات الإضافية لمواد'; a.onclick=extractAllVariants; b.parentElement.appendChild(a); }; })();
+function extractAllVariants(){ const src=db.items.filter(i=>itemVariants(i).length); if(!src.length) return alert('لا توجد مواد لها باركودات إضافية'); const n=src.reduce((a,i)=>a+itemVariants(i).length,0);
+  if(!confirm('يوجد '+src.length+' مادة لها باركودات إضافية ('+n+' باركود). سيُنشأ لكل باركود مادة مستقلة بنسخة كاملة ورقم صنف خاص (مخزونها 0). متابعة؟')) return;
+  let made=0; src.forEach(i=>{ made+=extractVariants(i).length; }); save(); if(view==='items') vItems(); posToast('تم إنشاء '+made+' مادة'); }
+
+/* ===== البحث عن المواد المكررة (بحث ذكي) ===== */
+function dupGroups(){
+  const L=db.items.map(it=>{ const nm=[it.name,(it.names||{}).nl,(it.names||{}).en].filter(Boolean).map(_nz); const toks=new Set(); nm.forEach(n=>n.split(' ').forEach(t=>{ if(t.length>1) toks.add(t); })); const w=_nz(wtTxt(it,'en')).replace(/\s/g,''); return {it,nm,toks,w,key:nm[0]||''}; });
+  const idx=new Map(); L.forEach((x,i)=>x.toks.forEach(t=>{ if(!idx.has(t)) idx.set(t,[]); idx.get(t).push(i); }));
+  const par=L.map((_,i)=>i); const fd=i=>{ while(par[i]!==i){ par[i]=par[par[i]]; i=par[i]; } return i; }; const best=new Map(); const seen=new Set();
+  idx.forEach(ix=>{ if(ix.length>60) return; for(let a=0;a<ix.length;a++) for(let b=a+1;b<ix.length;b++){ const i=ix[a],j=ix[b],k=i*100000+j; if(seen.has(k)) continue; seen.add(k); const A=L[i],B=L[j];
+    let sc=0; let inter=0; A.toks.forEach(t=>{ if(B.toks.has(t)) inter++; }); const un=A.toks.size+B.toks.size-inter; const jac=un?inter/un:0;
+    const a0=A.key,b0=B.key; const mx=Math.max(a0.length,b0.length); const ed=mx?1-_lev(a0,b0,Math.ceil(mx*0.4))/mx:0;
+    sc=Math.max(jac,ed>0?ed:0); if(A.w&&B.w&&A.w!==B.w) sc-=0.25; if(sc>=0.7){ par[fd(i)]=fd(j); best.set(i,Math.max(best.get(i)||0,sc)); best.set(j,Math.max(best.get(j)||0,sc)); } } });
+  const g=new Map(); L.forEach((x,i)=>{ const r=fd(i); if(!g.has(r)) g.set(r,[]); g.get(r).push(i); });
+  return [...g.values()].filter(a=>a.length>1).map(a=>a.sort((x,y)=>L[x].key.localeCompare(L[y].key,'ar')).map(i=>L[i].it)).sort((a,b)=>b.length-a.length||String(a[0].name).localeCompare(String(b[0].name),'ar'));
+}
+let _dupMode=false, _dupG=[];
+(function(){ const o=findList; findList=function(q){ if(_dupMode){ _dupG=dupGroups(); const flat=[]; _dupG.forEach((g,gi)=>g.forEach((it,k)=>{ flat.push(it); it._dg=gi+1; it._dk=k; })); return flat; } const r=o(q); const ex=[]; const z=String(q||'').trim();
+  const hit=z&&db.items.map(it=>{const v=itemVariants(it).find(x=>x.barcode===z); return v?itemView(it,v):null;}).filter(Boolean); if(hit&&hit.length) return hit;
+  r.forEach(it=>{ ex.push(it); (it.variants||[]).filter(v=>v.own).forEach(v=>ex.push(itemView(it,v))); }); return ex; }; })();
+(function(){ const o=findDlg; findDlg=function(q0,keep){ if(!keep) _dupMode=false; o(q0); const bar=document.getElementById('f_ed'); if(!bar) return; const b=document.createElement('button'); b.id='f_dup'; b.textContent=_dupMode?'↩ رجوع للبحث العادي':'🔍 بحث عن المكرر'; b.onclick=()=>{ _dupMode=!_dupMode; const q=document.getElementById('fq').value; findDlg(q,true); if(_dupMode){ const c=document.getElementById('fcnt'); if(c) c.textContent=_dupG.length+' مجموعة مشتبهة (مرتبة بجانب بعضها)'; } }; bar.parentElement.appendChild(b);
+    if(_dupMode){ document.getElementById('fq').disabled=true; document.querySelectorAll('#fres tr[data-i]').forEach(tr=>{ const it=window._res[+tr.dataset.i]; if(it&&it._dk===0){ tr.style.borderTop='4px solid #1f5fd0'; } const c=tr.firstElementChild; if(c&&it&&it._dg) c.insertAdjacentHTML('afterbegin','<span class="muted">#'+it._dg+'</span> '); }); const c=document.getElementById('fcnt'); if(c) c.textContent=_dupG.length+' مجموعة مشتبهة (مرتبة بجانب بعضها)'; } }; })();

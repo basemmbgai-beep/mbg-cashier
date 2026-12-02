@@ -770,8 +770,8 @@ function cashierAdd(it,qty=1){
   doneSale=null;
   const bs=(it.batches||[]).filter(b=>b.wh===cu.wh&&b.qty>0).sort((a,b)=>(a.exp||'')<(b.exp||'')?-1:1);
   if(it.trackExpiry&&bs.length&&bs[0].exp&&bs[0].exp<today()&&!confirm('تنبيه: '+it.name+' منتهية الصلاحية ('+bs[0].exp+'). متابعة البيع؟')) return;
-  const ex=cart.findIndex(l=>l.itemId===it.id&&!it.weighed&&!l.manual&&l.qty>0&&!l.dpct&&!l.damt);
-  if(ex>=0){ cart[ex].qty=r3(cart[ex].qty+qty); sel=ex; } else { cart.push({itemId:it.id,name:dispName(it),nm:it.names||null,barcode:it.barcode,qty:r3(qty),price:curPrice(it),lp:num(it.price),cost:it.cost,weighed:!!it.weighed,vat:itemVat(it),cl:true,wn:it.weightNum||'',wu:wuNorm(it.weightUnit)}); sel=cart.length-1; }
+  const ex=cart.findIndex(l=>l.itemId===it.id&&(l.vid||'')===(it._v||'')&&!it.weighed&&!l.manual&&l.qty>0&&!l.dpct&&!l.damt);
+  if(ex>=0){ cart[ex].qty=r3(cart[ex].qty+qty); sel=ex; } else { cart.push({itemId:it.id,name:dispName(it),nm:it.names||null,barcode:it.barcode,qty:r3(qty),price:curPrice(it),lp:num(it.price),cost:it.cost,weighed:!!it.weighed,vat:itemVat(it),cl:true,vid:it._v||undefined,noOffer:it._v?true:undefined,wn:it.weightNum||'',wu:wuNorm(it.weightUnit)}); sel=cart.length-1; }
   beep(true); cartRender(); const s=$('#scan'); if(s) s.focus();
 }
 function serialPick(it){
@@ -1211,7 +1211,7 @@ function itemForm(id,prefillBarcode,after){
    <label class="f"><span><input type="checkbox" id="f_ts" style="width:auto" ${it.trackSerial?'checked':''}> تتبّع الأرقام التسلسلية</span></label>
    <details class="box"><summary><b>خيارات الموقع (زعفران)</b></summary><div class="bar"><label><input type="checkbox" id="f_hid" style="width:auto" ${it.hidden?'checked':''}> مخفية عن الموقع</label><label><input type="checkbox" id="f_fea" style="width:auto" ${it.featured?'checked':''}> منتج مختار</label><label><input type="checkbox" id="f_ins" style="width:auto" ${it.inStock===false?'':'checked'}> متوفر</label><label><input type="checkbox" id="f_soo" style="width:auto" ${it.soon?'checked':''}> قريباً</label></div>
    <div class="bar"><label class="f grow"><span>الوزن/الحجم (رقم)</span><input id="f_wn" dir="ltr" value="${esc(it.weightNum||'')}"></label><label class="f grow"><span>وحدة الوزن/الحجم</span><select id="f_wu" dir="ltr"><option value=""></option>${WUNITS.map(u=>`<option value="${u[0]}" ${wuNorm(it.weightUnit)===u[0]?'selected':''}>${u[1]}</option>`).join('')}</select></label><label class="f grow"><span>المورد</span><input id="f_sup" value="${esc(it.supplier||'')}"></label></div>
-   <label class="f"><span>باركودات إضافية (مفصولة بفاصلة)</span><input id="f_bcs" dir="ltr" value="${esc((it.barcodes||[]).join(', '))}"></label>
+   <input id="f_bcs" type="hidden" value="${esc((it.barcodes||[]).join(', '))}"><div class="box" id="vr_box"></div>
    <div class="bar"><label class="f grow"><span>الوصف — عربي</span><input id="f_dar" value="${esc((it.desc||{}).ar||'')}"></label><label class="f grow"><span>الوصف — هولندي</span><input id="f_dnl" value="${esc((it.desc||{}).nl||'')}"></label></div></details>
    <div class="bar"><label class="f grow"><span>لون الزر في الكاشير</span>${palSel('f_qc',it.qcolor)}</label><label class="f grow"><span><input type="checkbox" id="f_qk" style="width:auto" ${it.quick?'checked':''}> إظهار في الشاشة الرئيسية</span></label></div>`,
    [{t:'حفظ',big:1,fn:()=>{
