@@ -1965,7 +1965,7 @@ function layHtml(edit){
   }
   return h;
 }
-(function(){ const o=tilesRender; tilesRender=function(){ const L=layCfg(), g=document.getElementById('pgrid'); if(g&&L.on&&L.nodes.length){ g.style.cssText=layStyle(); g.innerHTML=layHtml(false); return; } if(g) g.removeAttribute('style'); return o.apply(this,arguments); }; })();
+(function(){ const o=tilesRender; tilesRender=function(){ const L=layCfg(), g=document.getElementById('pgrid'); if(g&&L.on&&L.nodes.length){ g.classList.remove('cv'); g.style.cssText=layStyle(); g.innerHTML=layHtml(false); return; } if(g) g.removeAttribute('style'); return o.apply(this,arguments); }; })();
 function layEdit(){
   if(!(cu&&cu.role==='manager')) return alert('هذه الإعدادات للمدير فقط');
   const L=layCfg(); layActive();

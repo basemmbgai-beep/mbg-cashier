@@ -99,6 +99,7 @@ label.f input,label.f select{width:100%}
 .pkeys{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:3px}.pkeys button{font-size:24px;min-height:52px}.pkeys .f{font-size:12px}
 .pright{flex:1;display:flex;flex-direction:column;min-width:0}
 .pgrid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));grid-auto-rows:92px;gap:4px;padding:4px;align-content:start;direction:rtl}
+.pgrid.cv{display:flex;direction:ltr;padding:0;gap:0;overflow:hidden}.pitems{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));grid-auto-rows:92px;gap:8px;padding:8px;align-content:start}.pcats{width:150px;flex:none;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:8px}.pcats .pt{flex:none;min-height:56px;align-items:center}
 .pt{position:relative;border:1px solid #000;overflow:hidden;cursor:pointer;display:flex;align-items:flex-end;user-select:none}
 .pt:active{filter:brightness(.8)}
 .pt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -682,15 +683,15 @@ function custUpd(){ const e=document.getElementById('pcust'); if(e){ const c=db.
 function custPick(){ modal('الزبون',`<label class="f"><span>اختر الزبون (لتسجيل الدين أو لإرسال الفاتورة)</span><select id="cp_c"><option value="">نقدي / بدون زبون</option>${db.customers.map(c=>`<option value="${c.id}" ${c.id===cCust?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`,[{t:'تأكيد',big:1,fn:()=>{cCust=val('cp_c');custUpd();}},{t:'إلغاء'}]); }
 function tileCss(c,d){ const bg=c||d||'#ffffff'; return `background:${bg};color:${ink(bg)}`; }
 function tilesRender(){
-  const g=$('#pgrid'); if(!g) return; const cur=catById(cashCat), all=cashCat==='*'; let h='';
+  const g=$('#pgrid'); if(!g) return; g.classList.add('cv'); const cur=catById(cashCat), all=cashCat==='*'; let h='', hc='';
   const tile=(cls,style,click,img,name,sub)=>`<div class="pt ${cls}" style="${style}" onclick="${click}">${img?`<img src="${img}">`:''}<span dir="auto">${esc(name)}</span>${sub?`<i>${sub}</i>`:''}</div>`;
-  if(cashCat) h+=tile('back','background:#444;color:#fff',`cashCat='${all?'':(cur&&cur.parent)||''}';tilesRender()`,'','↩ رجوع / '+(all?'كل المواد':catPath(cashCat)));
+  if(cashCat) hc+=tile('back','background:#444;color:#fff',`cashCat='${all?'':(cur&&cur.parent)||''}';tilesRender()`,'','↩ رجوع / '+(all?'كل المواد':catPath(cashCat)));
   const subs=!cashCat?db.categories.filter(c=>!c.parent):(all?[]:db.categories.filter(c=>c.parent===cashCat));
-  h+=subs.map(c=>tile('fold',tileCss(c.color,'#111111'),`cashCat='${c.id}';tilesRender()`,c.img,catName(c))).join('');
-  if(!cashCat) h+=tile('fold','background:#111;color:#fff',`cashCat='*';tilesRender()`,'','كل المواد');
+  hc+=subs.map(c=>tile('fold',tileCss(c.color,'#111111'),`cashCat='${c.id}';tilesRender()`,c.img,catName(c))).join('');
+  if(!cashCat) hc+=tile('fold','background:#111;color:#fff',`cashCat='*';tilesRender()`,'','كل المواد');
   const items=!cashCat?db.items.filter(i=>i.quick):(all?db.items:db.items.filter(i=>inCat(i,cashCat)));
   h+=items.map(i=>tile('',tileCss(i.qcolor),`tileItem('${i.id}')`,i.img,dispName(i),fmt(curPrice(i))+(i.weighed?'/kg':'')+(isSale(i)?' ★':''))).join('');
-  g.innerHTML=h||'<div class="muted" style="padding:20px;grid-column:1/-1">لا توجد أزرار. فعّل «إظهار في الشاشة الرئيسية» لمادة، أو افتح تصنيفاً.</div>';
+  g.innerHTML=`<div class="pitems">${h||'<div class="muted" style="padding:20px;grid-column:1/-1">لا توجد أزرار. فعّل «إظهار في الشاشة الرئيسية» لمادة، أو افتح تصنيفاً.</div>'}</div><div class="pcats">${hc}</div>`;
 }
 function tileItem(id){ const it=itemById(id); if(it) addByRule(it); }
 function addByRule(it){
