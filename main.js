@@ -18,6 +18,47 @@ ipcMain.handle('db:save', (_e, json) => {
   return true;
 });
 
+/* ===== فتح درج النقود (ESC/POS) ===== */
+const PS_RAW = `param([string]$Printer,[string]$B64)
+$src=@"
+using System; using System.Runtime.InteropServices;
+public class RawP {
+ [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Ansi)] public class DOCINFOA { [MarshalAs(UnmanagedType.LPStr)] public string pDocName; [MarshalAs(UnmanagedType.LPStr)] public string pOutputFile; [MarshalAs(UnmanagedType.LPStr)] public string pDataType; }
+ [DllImport("winspool.Drv", EntryPoint="OpenPrinterA", SetLastError=true, CharSet=CharSet.Ansi, ExactSpelling=true)] public static extern bool OpenPrinter(string n, out IntPtr h, IntPtr d);
+ [DllImport("winspool.Drv", EntryPoint="ClosePrinter", SetLastError=true, ExactSpelling=true)] public static extern bool ClosePrinter(IntPtr h);
+ [DllImport("winspool.Drv", EntryPoint="StartDocPrinterA", SetLastError=true, CharSet=CharSet.Ansi, ExactSpelling=true)] public static extern bool StartDocPrinter(IntPtr h, int level, [In, MarshalAs(UnmanagedType.LPStruct)] DOCINFOA di);
+ [DllImport("winspool.Drv", EntryPoint="EndDocPrinter", SetLastError=true, ExactSpelling=true)] public static extern bool EndDocPrinter(IntPtr h);
+ [DllImport("winspool.Drv", EntryPoint="StartPagePrinter", SetLastError=true, ExactSpelling=true)] public static extern bool StartPagePrinter(IntPtr h);
+ [DllImport("winspool.Drv", EntryPoint="EndPagePrinter", SetLastError=true, ExactSpelling=true)] public static extern bool EndPagePrinter(IntPtr h);
+ [DllImport("winspool.Drv", EntryPoint="WritePrinter", SetLastError=true, ExactSpelling=true)] public static extern bool WritePrinter(IntPtr h, IntPtr b, int c, out int w);
+ public static bool Send(string printer, byte[] data){ IntPtr h; if(!OpenPrinter(printer, out h, IntPtr.Zero)) return false; DOCINFOA di=new DOCINFOA(); di.pDocName="Drawer"; di.pDataType="RAW"; bool ok=false;
+  if(StartDocPrinter(h,1,di)){ if(StartPagePrinter(h)){ IntPtr p=Marshal.AllocCoTaskMem(data.Length); Marshal.Copy(data,0,p,data.Length); int w; ok=WritePrinter(h,p,data.Length,out w); Marshal.FreeCoTaskMem(p); EndPagePrinter(h);} EndDocPrinter(h);} ClosePrinter(h); return ok; }
+}
+"@
+Add-Type -TypeDefinition $src
+if([RawP]::Send($Printer,[Convert]::FromBase64String($B64))){exit 0}else{exit 1}`;
+ipcMain.handle('printers:list', async () => { try { const w = BrowserWindow.getAllWindows()[0]; const a = await w.webContents.getPrintersAsync(); return a.map(p => p.name); } catch (e) { return []; } });
+ipcMain.handle('drawer:open', (_e, cfg) => new Promise((resolve) => {
+  cfg = cfg || {};
+  const pin = String(cfg.pin) === '1' ? 1 : 0;
+  const buf = Buffer.from([0x1B, 0x70, pin, 0x32, 0xFA]);
+  if (cfg.m === 'net') {
+    const net = require('net'); let done = false; const fin = (r) => { if (!done) { done = true; resolve(r); } };
+    const s = net.connect({ host: cfg.ip, port: parseInt(cfg.port) || 9100 }, () => { s.write(buf, () => { s.end(); fin({ ok: true }); }); });
+    s.setTimeout(3000, () => { s.destroy(); fin({ ok: false, err: 'timeout' }); }); s.on('error', (er) => fin({ ok: false, err: er.message })); return;
+  }
+  if (cfg.m === 'win') {
+    if (process.platform !== 'win32') return resolve({ ok: false, err: 'Windows only' });
+    if (!cfg.printer) return resolve({ ok: false, err: 'no printer' });
+    try {
+      const f = path.join(require('os').tmpdir(), 'mbg-rawprint.ps1'); fs.writeFileSync(f, PS_RAW, 'utf8');
+      require('child_process').execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', f, '-Printer', cfg.printer, '-B64', buf.toString('base64')], { windowsHide: true, timeout: 15000 }, (err) => resolve(err ? { ok: false, err: String(err.message || err).slice(0, 200) } : { ok: true }));
+    } catch (e) { resolve({ ok: false, err: e.message }); }
+    return;
+  }
+  resolve({ ok: false, err: 'off' });
+}));
+
 const fmtVer = (v) => { const p = String(v || '1.0.0').split('.'); return p[0] + '.' + String(parseInt(p[2] || 0) + 1000 * parseInt(p[1] || 0)).padStart(3, '0'); };
 function createWindow() {
   Menu.setApplicationMenu(null);

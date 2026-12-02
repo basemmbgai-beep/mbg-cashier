@@ -890,10 +890,16 @@ document.addEventListener('keydown',e=>{
 },true);
 
 /* ===== كيبورد اللمس على الشاشة ===== */
-const TK={on:false,lang:'en',shift:false,sym:false,el:null,t:0};
+const TK_N={en:'EN',ar:'عربي',tr:'TR',de:'DE',fa:'فارسی'}, TK_LAT=['en','tr','de'];
+function tkLangs(){ const map={ar:'ar',fa:'fa',tr:'tr',de:'de',en:'en',nl:'en',ckb:'ar',ku:'ar',ur:'ar'}; const out=[]; const add=c=>{ c=String(c||'').toLowerCase().split('-')[0]; const k=map[c]; if(k&&!out.includes(k)) out.push(k); };
+  (navigator.languages||[navigator.language]).forEach(add); try{ add(curL()); }catch(e){} add('en'); return out; }
+const TK={on:false,lang:'',shift:false,sym:false,el:null,t:0};
 const TK_L={
   en:[['q','w','e','r','t','y','u','i','o','p'],['a','s','d','f','g','h','j','k','l'],['z','x','c','v','b','n','m']],
   ar:[['ض','ص','ث','ق','ف','غ','ع','ه','خ','ح','ج'],['ش','س','ي','ب','ل','ا','ت','ن','م','ك','ط'],['ئ','ء','ؤ','ر','ى','ة','و','ز','ظ','د','ذ']],
+  tr:[['q','w','e','r','t','y','u','ı','o','p','ğ','ü'],['a','s','d','f','g','h','j','k','l','ş','i'],['z','x','c','v','b','n','m','ö','ç']],
+  de:[['q','w','e','r','t','z','u','i','o','p','ü'],['a','s','d','f','g','h','j','k','l','ö','ä'],['y','x','c','v','b','n','m','ß']],
+  fa:[['ض','ص','ث','ق','ف','غ','ع','ه','خ','ح','ج','چ'],['ش','س','ی','ب','ل','ا','ت','ن','م','ک','گ'],['ظ','ط','ز','ر','ذ','د','پ','و','ژ']],
   sym:[['1','2','3','4','5','6','7','8','9','0'],['@','#','€','$','%','&','*','-','+','/'],['.',',','!','?',':',';','(',')','=','_']]
 };
 const touchKbOk=()=>(db&&db.settings&&db.settings.touchKb!=='off')&&(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches);
@@ -902,10 +908,10 @@ function tkEl(){ let k=document.getElementById('tkb'); if(!k){ k=document.create
   k.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) tkPress(b.dataset.k); }); }
   return k; }
 function tkRender(){ const k=tkEl(); const num=TK.el&&(TK.el.inputMode==='decimal'||TK.el.inputMode==='numeric'||TK.el.type==='number'||TK.el.type==='tel');
-  const row=(a)=>`<div class="tkr">${a.map(c=>`<button data-k="${c}">${TK.shift&&!TK.sym&&TK.lang==='en'?c.toUpperCase():c}</button>`).join('')}</div>`;
+  const row=(a)=>`<div class="tkr">${a.map(c=>`<button data-k="${c}">${TK.shift&&!TK.sym&&TK_LAT.includes(TK.lang)?c.toLocaleUpperCase(TK.lang):c}</button>`).join('')}</div>`;
   let rows;
   if(num) rows=`<div class="tkr">${['7','8','9'].map(c=>`<button data-k="${c}">${c}</button>`).join('')}<button data-k="⌫" class="w">⌫</button></div><div class="tkr">${['4','5','6'].map(c=>`<button data-k="${c}">${c}</button>`).join('')}<button data-k="⇥" class="w">Tab</button></div><div class="tkr">${['1','2','3'].map(c=>`<button data-k="${c}">${c}</button>`).join('')}<button data-k="↵" class="w ent">↵</button></div><div class="tkr"><button data-k="0">0</button><button data-k=".">.</button><button data-k=",">,</button><button data-k="x" class="w">✕ إغلاق</button></div>`;
-  else { const L=TK.sym?TK_L.sym:TK_L[TK.lang]; rows=L.map(row).join('')+`<div class="tkr"><button data-k="⇧" class="w ${TK.shift?'on':''}">⇧</button><button data-k="sym" class="w">${TK.sym?'ABC':'123'}</button><button data-k="lang" class="w">${TK.lang==='en'?'العربية':'English'}</button><button data-k=" " class="sp">␣</button><button data-k="⌫" class="w">⌫</button><button data-k="⇥" class="w">Tab</button><button data-k="↵" class="w ent">↵</button><button data-k="x" class="w">✕</button></div>`; }
+  else { const LG=tkLangs(); if(!LG.includes(TK.lang)) TK.lang=LG[0]; const nxt=LG[(LG.indexOf(TK.lang)+1)%LG.length]; const L=TK.sym?TK_L.sym:TK_L[TK.lang]; rows=L.map(row).join('')+`<div class="tkr"><button data-k="⇧" class="w ${TK.shift?'on':''}">⇧</button><button data-k="sym" class="w">${TK.sym?'ABC':'123'}</button>${LG.length>1?`<button data-k="lang" class="w">🌐 ${TK_N[nxt]}</button>`:''}<button data-k=" " class="sp">␣</button><button data-k="⌫" class="w">⌫</button><button data-k="⇥" class="w">Tab</button><button data-k="↵" class="w ent">↵</button><button data-k="x" class="w">✕</button></div>`; }
   k.innerHTML=rows; k.style.display='block'; document.body.classList.add('kbOn'); document.documentElement.style.setProperty('--kbh',k.offsetHeight+'px'); }
 function tkHide(){ const k=document.getElementById('tkb'); if(k) k.style.display='none'; document.body.classList.remove('kbOn'); TK.on=false; }
 function tkInsert(s){ const el=TK.el; if(!el||!el.isConnected) return; el.focus(); const t=el.type;
@@ -919,12 +925,12 @@ function tkPress(c){ const el=TK.el;
   if(c==='x'){ tkHide(); return; }
   if(c==='⇧'){ TK.shift=!TK.shift; tkRender(); return; }
   if(c==='sym'){ TK.sym=!TK.sym; tkRender(); return; }
-  if(c==='lang'){ TK.lang=TK.lang==='en'?'ar':'en'; TK.sym=false; tkRender(); return; }
+  if(c==='lang'){ const LG=tkLangs(); TK.lang=LG[(LG.indexOf(TK.lang)+1)%LG.length]; TK.sym=false; tkRender(); return; }
   if(c==='⌫'){ tkBack(); return; }
   if(c==='⇥'){ if(el) el.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true})); return; }
   if(c==='↵'){ if(!el) return; if(el.tagName==='TEXTAREA'){ tkInsert('\n'); return; }
     ['keydown','keypress','keyup'].forEach(t=>el.dispatchEvent(new KeyboardEvent(t,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true}))); return; }
-  let ch=c; if(TK.shift&&TK.lang==='en'&&!TK.sym) ch=c.toUpperCase(); tkInsert(ch); if(TK.shift){ TK.shift=false; tkRender(); } }
+  let ch=c; if(TK.shift&&TK_LAT.includes(TK.lang)&&!TK.sym) ch=c.toLocaleUpperCase(TK.lang); tkInsert(ch); if(TK.shift){ TK.shift=false; tkRender(); } }
 document.addEventListener('pointerdown',e=>{ TK.t=Date.now(); TK.tgt=e.target; },true);
 document.addEventListener('focusin',e=>{ const el=e.target; if(!el||!/^(INPUT|TEXTAREA)$/.test(el.tagName)) return;
   if(/^(checkbox|radio|date|time|datetime-local|file|button|submit|color|range|month|week)$/.test(el.type)) return;
@@ -937,3 +943,23 @@ body.kbOn{padding-bottom:var(--kbh,0)}body.kbOn #modal{padding-bottom:var(--kbh,
 (function(){ const ov=vSettings; vSettings=function(){ ov.apply(this,arguments); const m=document.getElementById('main'); if(!m) return; const d=document.createElement('div'); d.className='box'; d.style.maxWidth='700px'; const on=db.settings.touchKb!=='off';
   d.innerHTML=`<h3>⌨ كيبورد اللمس</h3><label><input type="checkbox" id="s_tkb" ${on?'checked':''}> إظهار الكيبورد على الشاشة عند لمس حقل نصي (للشاشات التاتش فقط)</label><p class="muted">يمكن أيضاً إغلاقه بزر ✕ على الكيبورد نفسه.</p>`;
   m.appendChild(d); d.querySelector('#s_tkb').onchange=function(){ db.settings.touchKb=this.checked?'on':'off'; if(!this.checked) tkHide(); save(); }; }; })();
+
+
+/* ===== فتح درج النقود ===== */
+const drwCfg=()=>db.settings.drawer||{m:'off'};
+async function drawerKick(silent){
+  const c=drwCfg(); if(!c.m||c.m==='off'){ if(!silent) posToast('فعّل طريقة فتح الدرج من الإعدادات'); return false; }
+  if(!(window.api&&api.openDrawer)){ if(!silent) posToast('فتح الدرج يعمل من برنامج الويندوز فقط'); return false; }
+  const r=await api.openDrawer(c); if(!silent) posToast(r&&r.ok?'تم فتح الدرج':'تعذّر فتح الدرج: '+((r&&r.err)||'')); return !!(r&&r.ok); }
+drawerOpen=function(){ db.drawerLog.push({t:nowStr(),u:cu.name}); save(); drawerKick(); };
+const _pf0=payFinish; payFinish=function(){ const n=db.sales.length; const r=_pf0.apply(this,arguments); if(db.sales.length>n&&drwCfg().auto){ const s=db.sales[db.sales.length-1]; if((s.payments||[]).some(p=>p.m==='نقداً')) drawerKick(true); } return r; };
+(function(){ const ov=vSettings; vSettings=function(){ ov.apply(this,arguments); const m=document.getElementById('main'); if(!m||!pgCanEdit()) return; const c=drwCfg(); const d=document.createElement('div'); d.className='box'; d.style.maxWidth='700px';
+  d.innerHTML=`<h3>🗄 درج النقود</h3><div class="bar"><label class="f"><span>طريقة الفتح</span><select id="dw_m"><option value="off" ${c.m==='off'||!c.m?'selected':''}>معطّل</option><option value="win" ${c.m==='win'?'selected':''}>عبر طابعة الإيصال (ويندوز)</option><option value="net" ${c.m==='net'?'selected':''}>طابعة شبكة (IP)</option></select></label>
+  <label class="f grow"><span>الطابعة</span><select id="dw_p"><option value="${esc(c.printer||'')}">${esc(c.printer||'— اختر —')}</option></select></label></div>
+  <div class="bar"><label class="f"><span>IP الطابعة</span><input id="dw_i" dir="ltr" value="${esc(c.ip||'')}" placeholder="192.168.1.50"></label><label class="f"><span>المنفذ</span><input id="dw_t" dir="ltr" value="${esc(c.port||'9100')}" style="width:80px"></label>
+  <label class="f"><span>مخرج الدرج</span><select id="dw_n"><option value="0" ${String(c.pin)!=='1'?'selected':''}>Pin 2 (الأشهر)</option><option value="1" ${String(c.pin)==='1'?'selected':''}>Pin 5</option></select></label></div>
+  <label><input type="checkbox" id="dw_a" ${c.auto?'checked':''}> فتح الدرج تلقائياً عند الدفع نقداً</label><div class="bar"><button class="big" id="dw_s">حفظ</button><button id="dw_x">اختبار فتح الدرج</button></div><p class="muted">الدرج يتوصّل بمنفذ RJ11 بطابعة الإيصال. اختر اسم الطابعة كما يظهر بويندوز.</p>`;
+  m.appendChild(d); const rd=()=>({m:val('dw_m'),printer:val('dw_p'),ip:val('dw_i').trim(),port:val('dw_t').trim()||'9100',pin:val('dw_n'),auto:document.getElementById('dw_a').checked});
+  if(window.api&&api.listPrinters) api.listPrinters().then(l=>{ const sel=document.getElementById('dw_p'); if(!sel) return; const cur=c.printer||''; sel.innerHTML='<option value=""></option>'+l.map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join(''); if(cur&&!l.includes(cur)) sel.innerHTML+=`<option selected>${esc(cur)}</option>`; });
+  document.getElementById('dw_s').onclick=()=>{ db.settings.drawer=rd(); save(); posToast('تم الحفظ'); };
+  document.getElementById('dw_x').onclick=async()=>{ db.settings.drawer=rd(); save(); drawerKick(); }; }; })();

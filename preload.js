@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('api', {
   onUpdate: (cb) => ipcRenderer.on('upd:state', (_e, o) => cb(o)),
   checkUpdate: () => ipcRenderer.invoke('upd:check'),
   quitApp: () => ipcRenderer.invoke('app:quit'),
+  listPrinters: () => ipcRenderer.invoke('printers:list'),
+  openDrawer: (cfg) => ipcRenderer.invoke('drawer:open', cfg),
   toggleFull: () => ipcRenderer.invoke('win:fs'),
   installUpdate: () => ipcRenderer.invoke('upd:install')
 });
