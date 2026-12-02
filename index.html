@@ -569,12 +569,12 @@ function shelfRun(list,type,W,H){
     pa.innerHTML=list.map(i=>`<div class="sl" style="width:${W}mm;height:${H}mm;box-sizing:border-box;padding:1mm 2mm;display:flex;flex-direction:column;align-items:center;overflow:hidden;font-family:Arial,sans-serif;text-align:center">
       <div style="height:${H*0.38}mm;overflow:hidden;max-width:100%">${barcodeSvg(i.barcode)}</div><div style="font-size:6.5pt;direction:ltr;line-height:1">${esc(i.barcode||'')}</div>
       <b style="font-size:${H>=24?'15':'12'}pt;direction:ltr;line-height:1.15">${price(i)}</b>
-      <div dir="auto" style="font-size:7.5pt;font-weight:bold;line-height:1.05;max-height:${H*0.25}mm;overflow:hidden">${esc(i.name)}</div></div>`).join('');
+      <div dir="auto" style="font-size:7.5pt;font-weight:bold;line-height:1.05;max-height:${H*0.25}mm;overflow:hidden">${esc(lblName(i))}</div></div>`).join('');
   } else { /* Citizen: ملصق طولي يُطبع أفقياً (الطول × العرض) */
     const L=Math.max(W,H), T=Math.min(W,H);
     st.textContent=`@page{size:${L}mm ${T}mm;margin:0}`;
     pa.innerHTML=list.map(i=>`<div class="sl" style="width:${L}mm;height:${T}mm;box-sizing:border-box;padding:1.5mm 2mm;display:flex;flex-direction:column;overflow:hidden;font-family:Arial,sans-serif">
-      <div dir="auto" style="font-size:${T>=28?'11':'9'}pt;font-weight:bold;line-height:1.1;max-height:${T*0.3}mm;overflow:hidden">${esc(i.name)}</div>
+      <div dir="auto" style="font-size:${T>=28?'11':'9'}pt;font-weight:bold;line-height:1.1;max-height:${T*0.3}mm;overflow:hidden">${esc(lblName(i))}</div>
       <div style="display:flex;flex:1;align-items:center;justify-content:space-between;gap:2mm;min-height:0"><div style="text-align:center;max-width:48%;overflow:hidden">${barcodeSvg(i.barcode)}<div style="font-size:7pt;direction:ltr">${esc(i.barcode||'')}</div></div>
       <b style="font-size:${T>=28?'24':'18'}pt;direction:ltr;white-space:nowrap">${price(i)}</b></div><div style="font-size:7pt;direction:ltr">${esc(db.settings.company)}</div></div>`).join('');
   }

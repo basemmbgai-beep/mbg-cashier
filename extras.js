@@ -1059,3 +1059,53 @@ let _dupMode=false, _dupG=[];
   r.forEach(it=>{ ex.push(it); (it.variants||[]).filter(v=>v.own).forEach(v=>ex.push(itemView(it,v))); }); return ex; }; })();
 (function(){ const o=findDlg; findDlg=function(q0,keep){ if(!keep) _dupMode=false; o(q0); const bar=document.getElementById('f_ed'); if(!bar) return; const b=document.createElement('button'); b.id='f_dup'; b.textContent=_dupMode?'↩ رجوع للبحث العادي':'🔍 بحث عن المكرر'; b.onclick=()=>{ _dupMode=!_dupMode; const q=document.getElementById('fq').value; findDlg(q,true); if(_dupMode){ const c=document.getElementById('fcnt'); if(c) c.textContent=_dupG.length+' مجموعة مشتبهة (مرتبة بجانب بعضها)'; } }; bar.parentElement.appendChild(b);
     if(_dupMode){ document.getElementById('fq').disabled=true; document.querySelectorAll('#fres tr[data-i]').forEach(tr=>{ const it=window._res[+tr.dataset.i]; if(it&&it._dk===0){ tr.style.borderTop='4px solid #1f5fd0'; } const c=tr.firstElementChild; if(c&&it&&it._dg) c.insertAdjacentHTML('afterbegin','<span class="muted">#'+it._dg+'</span> '); }); const c=document.getElementById('fcnt'); if(c) c.textContent=_dupG.length+' مجموعة مشتبهة (مرتبة بجانب بعضها)'; } }; })();
+
+/* ===== طباعة ستيكرات / كروت سعر لمادة من نافذة البحث ===== */
+const PCFG_DEF={type:'small',W:40,H:25,copies:1,lang:'',name:true,wt:true,price:true,old:true,bc:true,bcn:true,ino:false,co:false,unit:true,card:'a6',cols:3,rows:8,printer:'',all:false};
+const PCARD={a7:[74,105],a6:[105,148],a5:[148,210],a4:[210,297]};
+const pcfg=()=>Object.assign({},PCFG_DEF,db.settings.printCfg||{});
+function _bcBox(code,w,h){ let v=barcodeSvg(code); if(!v) return ''; v=v.replace(/ width="[^"]*"/,' width="100%"').replace(/ height="[^"]*"/,' height="100%"').replace(/preserveAspectRatio="[^"]*"/,'').replace('<svg','<svg preserveAspectRatio="none"'); return `<div style="width:${w}mm;height:${h}mm;max-width:100%">${v}</div>`; }
+function _pName(it,c){ const lang=c.lang||curL(); const n=it.names; const b=(n&&(n[lang]||(lang==='ar'?n.ar:(n.nl||n.en||n.ar))))||it.name; return c.wt?_withW(b,it,lang):b; }
+function _pPrice(it,c){ const cu_=db.settings.currency?esc(db.settings.currency)+' ':'€ '; return `${c.old&&isSale(it)?`<s style="font-size:.55em;font-weight:normal">${fmt(it.price)}</s> `:''}${cu_}${fmt(curPrice(it))}${c.unit&&it.weighed?'<span style="font-size:.5em">/kg</span>':''}`; }
+function lblBox(it,c,W,H,strip){ const s=Math.max(.6,Math.min(W/40,H/25)); const f=x=>(x*s).toFixed(1)+'pt';
+  const nm=c.name?`<div dir="auto" style="font-size:${f(strip?11:8)};font-weight:bold;line-height:1.1;max-height:${H*0.3}mm;overflow:hidden">${esc(_pName(it,c))}</div>`:'';
+  const pr=c.price?`<b style="font-size:${f(strip?24:15)};direction:ltr;white-space:nowrap;line-height:1.1">${_pPrice(it,c)}</b>`:'';
+  const bc=c.bc?_bcBox(it.barcode,Math.min(W*(strip?0.45:0.85),W-4),H*(strip?0.42:0.3)):''; const bn=c.bcn&&it.barcode?`<div style="font-size:${f(6.5)};direction:ltr;line-height:1">${esc(it.barcode)}</div>`:'';
+  const ino=c.ino&&it.itemNo?`<div style="font-size:${f(6.5)};direction:ltr">${esc(it.itemNo)}</div>`:''; const co=c.co?`<div style="font-size:${f(6)}">${esc(db.settings.company||'')}</div>`:'';
+  const base=`width:${W}mm;height:${H}mm;box-sizing:border-box;padding:1mm 2mm;overflow:hidden;font-family:Arial,sans-serif;`;
+  if(strip) return `<div style="${base}display:flex;flex-direction:column">${nm}<div style="display:flex;flex:1;align-items:center;justify-content:space-between;gap:2mm;min-height:0"><div style="text-align:center">${bc}${bn}</div>${pr}</div>${ino}${co}</div>`;
+  return `<div style="${base}display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;text-align:center">${co}${nm}${pr}${bc}${bn}${ino}</div>`; }
+function itemPrintDlg(list,q){
+  const c=pcfg(); window._pl=list; window._pq=q||''; const it=list[0]; if(!it) return; const L=db.settings.printCfg&&0;
+  modal('🖨 طباعة ستيكر / كرت سعر — '+esc(it.name),`<div class="bar"><div style="min-width:330px;flex:1">
+   <label class="f"><span>نوع الطباعة</span><select id="pr_t"><option value="small">ستيكر صغير (Bixolon / ملصقات رول)</option><option value="strip">ستيكر طولي (Citizen CL-S621II)</option><option value="card">كرت سعر للرف (A7 / A6 / A5 / A4)</option><option value="sheet">ورقة A4 ملصقات (شبكة)</option></select></label>
+   <div class="bar" id="pr_sz"><label class="f"><span>العرض مم</span><input id="pr_w" style="width:80px"></label><label class="f"><span>الارتفاع مم</span><input id="pr_h" style="width:80px"></label>
+    <label class="f" id="pr_cdw"><span>حجم الكرت</span><select id="pr_cd">${Object.keys(PCARD).map(k=>`<option value="${k}">${k.toUpperCase()}</option>`).join('')}</select></label>
+    <label class="f" id="pr_sdw"><span>أعمدة × صفوف</span><span><input id="pr_cl" style="width:50px"> × <input id="pr_rw" style="width:50px"></span></label></div>
+   <div class="bar"><label class="f"><span>عدد النسخ</span><input id="pr_n" type="number" min="1" style="width:80px"></label><label class="f grow"><span>لغة الاسم</span><select id="pr_l"><option value="">حسب لغة الواجهة</option>${LANGS.map(l=>`<option value="${l.c}">${l.n}</option>`).join('')}</select></label></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 10px">${[['name','الاسم'],['wt','الوزن بعد الاسم'],['price','السعر'],['old','السعر قبل الخصم'],['bc','صورة الباركود'],['bcn','رقم الباركود'],['ino','رقم الصنف'],['co','اسم المحل'],['unit','/كغ للموزون']].map(x=>`<label><input type="checkbox" class="prc" data-k="${x[0]}" style="width:auto"> ${x[1]}</label>`).join('')}</div>
+   ${list.length>1?`<label><input type="checkbox" id="pr_all" style="width:auto"> طباعة كل المواد الظاهرة (${list.length})</label>`:''}
+   <label class="f"><span>الطابعة</span><select id="pr_p"><option value="">نافذة الطباعة العادية (اختر الطابعة هناك)</option></select></label></div>
+   <div><div class="muted">معاينة</div><div id="pr_pv" style="border:1px dashed #888;background:#fff;color:#000;display:inline-block;transform-origin:top left;padding:0"></div></div></div>`,
+   [{t:'🖨 طباعة',big:1,keep:true,fn:itemPrintRun},{t:'رجوع',fn:()=>setTimeout(()=>findDlg(window._pq),0)}]);
+  const w=document.querySelector('#modal .win'); if(w) w.classList.add('full');
+  const g=id=>document.getElementById(id); g('pr_t').value=c.type; g('pr_w').value=c.W; g('pr_h').value=c.H; g('pr_cd').value=c.card; g('pr_cl').value=c.cols; g('pr_rw').value=c.rows; g('pr_n').value=c.copies; g('pr_l').value=c.lang;
+  document.querySelectorAll('.prc').forEach(e=>e.checked=!!c[e.dataset.k]); const al=g('pr_all'); if(al) al.checked=!!c.all;
+  const rd=()=>{ const o={type:g('pr_t').value,W:num(g('pr_w').value)||40,H:num(g('pr_h').value)||25,card:g('pr_cd').value,cols:Math.max(1,parseInt(g('pr_cl').value)||3),rows:Math.max(1,parseInt(g('pr_rw').value)||8),copies:Math.max(1,parseInt(g('pr_n').value)||1),lang:g('pr_l').value,printer:g('pr_p').value,all:!!(g('pr_all')&&g('pr_all').checked)}; document.querySelectorAll('.prc').forEach(e=>o[e.dataset.k]=e.checked); return o; };
+  window._prRd=rd;
+  const pv=()=>{ const o=rd(); const t=o.type; g('pr_sz').querySelectorAll('#pr_w,#pr_h').forEach(e=>e.closest('label').style.display=(t==='small'||t==='strip')?'':'none'); g('pr_cdw').style.display=t==='card'?'':'none'; g('pr_sdw').style.display=t==='sheet'?'':'none';
+    const d=_prDims(o); const sc=Math.min(1,Math.min(300/(d.W*3.78),360/(d.H*3.78))); const el=g('pr_pv'); el.style.transform='scale('+Math.max(0.3,Math.min(1.6,Math.min(300/(d.W*3.78),360/(d.H*3.78))))+')'; el.innerHTML=lblBox(window._pl[0],o,d.W,d.H,t==='strip'); };
+  document.getElementById('mbody').addEventListener('input',pv); document.getElementById('mbody').addEventListener('change',pv); pv();
+  if(window.api&&api.listPrinters) api.listPrinters().then(l=>{ const sel=g('pr_p'); if(!sel) return; sel.innerHTML+=l.map(n=>`<option ${n===c.printer?'selected':''}>${esc(n)}</option>`).join(''); });
+}
+function _prDims(o){ if(o.type==='card'){ const [W,H]=PCARD[o.card]||PCARD.a6; return {W,H}; } if(o.type==='sheet') return {W:Math.floor((210-16)/o.cols*10)/10,H:Math.floor((297-16)/o.rows*10)/10}; if(o.type==='strip') return {W:Math.max(o.W,o.H),H:Math.min(o.W,o.H)}; return {W:o.W,H:o.H}; }
+function itemPrintRun(){ const o=window._prRd(); db.settings.printCfg=o; save();
+  let items=o.all?window._pl:[window._pl[window._prSel||0]]; items=items.filter(Boolean); const flat=[]; items.forEach(i=>{ for(let k=0;k<o.copies;k++) flat.push(i); }); const d=_prDims(o);
+  const pa=$('#printarea'); pa.className='shelf'; let st=document.getElementById('shelfPage'); if(!st){ st=document.createElement('style'); st.id='shelfPage'; st.media='print'; document.head.appendChild(st); }
+  if(o.type==='sheet'){ st.textContent='@page{size:210mm 297mm;margin:8mm}'; pa.innerHTML=`<div style="display:grid;grid-template-columns:repeat(${o.cols},${d.W}mm);grid-auto-rows:${d.H}mm;gap:0">${flat.map(i=>`<div style="break-inside:avoid;outline:0.2mm dotted #bbb">${lblBox(i,o,d.W,d.H,false)}</div>`).join('')}</div>`; }
+  else { st.textContent=`@page{size:${d.W}mm ${d.H}mm;margin:0}`; pa.innerHTML=flat.map(i=>`<div class="sl">${lblBox(i,o,d.W,d.H,o.type==='strip')}</div>`).join(''); }
+  if(o.printer&&window.api&&api.printSilent){ setTimeout(async()=>{ const r=await api.printSilent({printer:o.printer,w:o.type==='sheet'?210:d.W,h:o.type==='sheet'?297:d.H}); if(r&&!r.ok) posToast('تعذّرت الطباعة: '+(r.err||'')); },120); }
+  else setTimeout(()=>window.print(),120);
+  return false; }
+(function(){ const o=findDlg; findDlg=function(q0,keep){ o(q0,keep); const e=document.getElementById('f_ed'); if(!e) return; const b=document.createElement('button'); b.id='f_pr'; b.textContent='🖨 طباعة ستيكر / كرت'; b.onclick=()=>{ if(_fSel<0||!window._res[_fSel]) return; const sel=window._res[_fSel]; const rest=window._res.filter(x=>x!==sel); window._prSel=0; itemPrintDlg([sel].concat(rest),document.getElementById('fq').value); }; e.after(b); findBtn(); }; })();
+(function(){ const o=findBtn; findBtn=function(){ o(); const on=_fSel>=0&&window._res&&window._res[_fSel]; const b=document.getElementById('f_pr'); if(b){ b.disabled=!on; b.style.opacity=on?1:.45; } }; })();

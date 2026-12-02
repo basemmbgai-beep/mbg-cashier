@@ -37,6 +37,7 @@ public class RawP {
 "@
 Add-Type -TypeDefinition $src
 if([RawP]::Send($Printer,[Convert]::FromBase64String($B64))){exit 0}else{exit 1}`;
+ipcMain.handle('print:silent', (_e, o) => new Promise((resolve) => { try { const w = BrowserWindow.getAllWindows()[0]; const opt = { silent: true, printBackground: true, deviceName: o.printer, margins: { marginType: 'none' } }; if (o.w && o.h) opt.pageSize = { width: Math.round(o.w * 1000), height: Math.round(o.h * 1000) }; else opt.pageSize = 'A4'; w.webContents.print(opt, (ok, err) => resolve({ ok, err })); } catch (e) { resolve({ ok: false, err: e.message }); } }));
 ipcMain.handle('printers:list', async () => { try { const w = BrowserWindow.getAllWindows()[0]; const a = await w.webContents.getPrintersAsync(); return a.map(p => p.name); } catch (e) { return []; } });
 ipcMain.handle('drawer:open', (_e, cfg) => new Promise((resolve) => {
   cfg = cfg || {};
