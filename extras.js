@@ -1141,7 +1141,7 @@ function findItems(q){ q=String(q||'').trim(); if(!q) return []; const out=[]; c
   db.items.forEach(it=>{ if(it.barcode===q&&!seen.has(it.id+'|')){ seen.add(it.id+'|'); out.push(it); } itemVariants(it).forEach(v=>{ if(v.barcode===q){ const k=it.id+'|'+(v.own?v.id:''); if(!seen.has(k)){ seen.add(k); out.push(itemView(it,v)); } } }); });
   return out; }
 function pickDup(list,qty){ window._res=list; window._qty=qty||1;
-  modal('هذا الباركود لأكثر من مادة — اختر',`<table>${list.map((it,i)=>`<tr style="cursor:pointer;font-size:20px" onclick="closeModal();pickRes(${i})"><td style="padding:12px" dir="auto"><b>${esc(it.name)}</b> <span class="muted">${esc(wtTxt(it,'ar'))}</span><div class="muted" style="font-size:14px">${esc(catPath(it.cat)||'')} ${esc(it.itemNo||'')}</div></td><td class="n"><b>${fmt(curPrice(it))}</b></td></tr>`).join('')}</table>`,[{t:'إغلاق'}]); }
+  modal('هذا الباركود لأكثر من مادة — اختر',`<table>${list.map((it,i)=>`<tr style="cursor:pointer;font-size:20px" onclick="closeModal();pickRes(${i})"><td style="padding:12px" dir="auto"><b>${esc(it.name)}</b>${num(it.deposit)>0?' ♻':''} <span class="muted">${esc(wtTxt(it,'ar'))}</span><div class="muted" style="font-size:14px">${esc(catPath(it.cat)||'')} ${esc(it.itemNo||'')}</div></td><td class="n"><b>${fmt(curPrice(it))}</b>${num(it.deposit)>0?`<div style="font-size:14px;color:#b45309">♻ Statiegeld +${fmt(num(it.deposit))}${cur()}<br>= ${fmt(r2(curPrice(it)+num(it.deposit)))}${cur()}</div>`:`<div class="muted" style="font-size:14px">بدون Statiegeld</div>`}</td></tr>`).join('')}</table>`,[{t:'إغلاق'}]); }
 const SC={buf:'',t:0,t0:0};
 function scFlash(el){ if(!el) return; const o=el.style.background; el.style.background='#b6f2c2'; setTimeout(()=>{ el.style.background=o; },900); }
 function scanInForm(code){ const bc=document.getElementById('f_bc'); if(!bc) return; const main=bc.value.trim();
@@ -1435,7 +1435,7 @@ function doneHtml(){
   const pays=(s.payments&&s.payments.length)?s.payments:[], dueLeft=Math.max(0,r2(s.total-s.paid)), part=r2(s.total-s.paid)>0.004;
   const pm=n=>n==='نقداً'?T.cash:n==='بطاقة'?T.card:n==='آجل'?T.credit:n;
   const vb=(typeof vatBreak==='function')?vatBreak(s.lines,s.discount):[];
-  const lines=s.lines.map(l=>{ const q=l.weighed?(Math.round(num(l.qty)*1000)/1000)+' kg':num(l.qty)+' x'; const mx=num(l.mx); return `<div class="dn_l"><span>${esc(q)} ${esc(lnm(l,L))}</span><b>${m(lineTotal(l))}</b></div>${mx>0.004?`<div class="dn_l dn_d"><span>${T.disc}${l.mxn?' — '+esc(l.mxn):''}</span><b>-${m(mx)}</b></div>`:''}`; }).join('')+(num(s.discount)>0.004?`<div class="dn_l dn_d"><span>${T.disc}</span><b>-${m(s.discount)}</b></div>`:'');
+  const lines=dFold(s.lines).map(l=>{ const q=l.weighed?(Math.round(num(l.qty)*1000)/1000)+' kg':num(l.qty)+' x'; const mx=num(l.mx); return `<div class="dn_l"><span>${esc(q)} ${esc(lnm(l,L))}</span><b>${m(lineTotal(l))}</b></div>${l.dn?`<div class="dn_l dn_d" style="font-size:.8em"><span>${dTxt(l)}</span><b></b></div>`:''}${mx>0.004?`<div class="dn_l dn_d"><span>${T.disc}${l.mxn?' — '+esc(l.mxn):''}</span><b>-${m(mx)}</b></div>`:''}`; }).join('')+(num(s.discount)>0.004?`<div class="dn_l dn_d"><span>${T.disc}</span><b>-${m(s.discount)}</b></div>`:'');
   const stamp=`<svg viewBox="0 0 300 300" width="190" height="190" style="display:block;margin:4px auto;opacity:.82"><defs><path id="dnA" d="M45,150 A105,105 0 0 1 255,150"/><path id="dnB" d="M60,162 A90,90 0 0 0 240,162"/></defs>
     <circle cx="150" cy="150" r="138" fill="none" stroke="#3a4046" stroke-width="7"/><circle cx="150" cy="150" r="124" fill="none" stroke="#3a4046" stroke-width="2"/><circle cx="150" cy="150" r="88" fill="none" stroke="#3a4046" stroke-width="2"/>
     <text font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="30" fill="#3a4046" letter-spacing="3"><textPath href="#dnA" startOffset="50%" text-anchor="middle">${esc(T.t1)}</textPath></text>
@@ -1458,8 +1458,8 @@ function custDoneHtml(s,chg){
   const T=DONE_T.nl, m=x=>r2(num(x)).toFixed(2).replace('.',','), part=r2(s.total-s.paid)>0.004, dueLeft=Math.max(0,r2(s.total-s.paid));
   const pays=(s.payments&&s.payments.length)?s.payments:[], pm=n=>n==='نقداً'?T.cash:n==='بطاقة'?T.card:n==='آجل'?T.credit:n;
   const vb=(typeof vatBreak==='function')?vatBreak(s.lines,s.discount):[], cnt=s.lines.reduce((a,l)=>a+(l.weighed?1:num(l.qty)),0);
-  const lines=s.lines.map(l=>{ const q=l.weighed?(Math.round(num(l.qty)*1000)/1000)+' kg':num(l.qty)+' x'; const mx=num(l.mx);
-    return `<div class="cl"><span class="a">${esc(q)} ${esc(lnm(l,'nl').toUpperCase())}</span><span class="u">${m(l.price)}</span><b>${m(lineTotal(l))}</b></div>${mx>0.004?`<div class="cl d"><span class="a">${T.disc}</span><span class="u"></span><b>-${m(mx)}</b></div>`:''}`; }).join('')+(num(s.discount)>0.004?`<div class="cl d"><span class="a">${T.disc}</span><span class="u"></span><b>-${m(s.discount)}</b></div>`:'');
+  const lines=dFold(s.lines).map(l=>{ const q=l.weighed?(Math.round(num(l.qty)*1000)/1000)+' kg':num(l.qty)+' x'; const mx=num(l.mx);
+    return `<div class="cl"><span class="a">${esc(q)} ${esc(lnm(l,'nl').toUpperCase())}</span><span class="u">${m(l.price)}</span><b>${m(lineTotal(l))}</b></div>${l.dn?`<div class="cl d" style="font-size:.8em"><span class="a">${dTxt(l)}</span><span class="u"></span><b></b></div>`:''}${mx>0.004?`<div class="cl d"><span class="a">${T.disc}</span><span class="u"></span><b>-${m(mx)}</b></div>`:''}`; }).join('')+(num(s.discount)>0.004?`<div class="cl d"><span class="a">${T.disc}</span><span class="u"></span><b>-${m(s.discount)}</b></div>`:'');
   return `<div class="cdn" dir="ltr"><div class="cdp">
    <div class="h1">${T.bon} ${esc(invCode(s))}</div><div class="h2">${part?T.part:T.paid}</div><hr>
    <div class="body">${lines}<div class="stp">VOLGENDE KLANT</div></div>
@@ -1915,3 +1915,9 @@ function depSync(){
 (function(){ const o=cartRender; cartRender=function(){ try{ if(!doneSale) depSync(); }catch(e){} return o.apply(this,arguments); }; })();
 (function(){ const o=payStart; payStart=function(){ try{ depSync(); }catch(e){} return o.apply(this,arguments); }; })();
 (function(){ const o=payQuick; payQuick=function(){ try{ depSync(); }catch(e){} return o.apply(this,arguments); }; })();
+
+function dFold(lines){ const out=[]; (lines||[]).forEach((l,i)=>{ if(l.dep) return; const n=lines[i+1]; if(n&&n.dep&&n.depFor===l.itemId){ const d=num(n.price); out.push({...l,_li:i,_o:l,price:r2(num(l.price)+d),sum:r2(lineTotal(l)+lineTotal(n)),dn:{d,q:n.qty,t:r2(lineTotal(n))}}); } else out.push({...l,_li:i}); }); return out; }
+function dTxt(l,plain){ const n=l.dn; if(!n) return ''; const c=plain?(db.settings.currency||'€'):cur().trim(); return 'Statiegeld '+fmt(n.d)+'×'+n.q+' = '+fmt(n.t)+' '+c; }
+function dNote(l){ return l.dn?`<div class="muted" style="font-size:12px">♻ ${dTxt(l)}</div>`:''; }
+function dWrap(l,html){ return html+(l.dn?`<div class="rs" style="font-size:10px">${dTxt(l)}</div>`:''); }
+function bcDepPair(bc,id,dp){ const o=db.items.filter(x=>x.barcode===bc&&x.id!==id); if(o.length!==1) return false; return (num(o[0].deposit)>0)!==(dp>0); }
