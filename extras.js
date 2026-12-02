@@ -1423,3 +1423,32 @@ function rpDraw(first){ const L=_rpList(); if(!L.find(s=>s.id===_rp.sel)) _rp.se
 function rpKeep(){ const sc=document.getElementById('rp_l'), top=sc?sc.scrollTop:0; rpDraw(); const n=document.getElementById('rp_l'); if(n){ n.scrollTop=top; const e=n.querySelector('.rpr.on'); if(e&&e.scrollIntoView) e.scrollIntoView({block:'nearest'}); } }
 function rpPrint(lang,mode){ const s=db.sales.find(x=>x.id===_rp.sel); if(!s) return; printSale(s,mode||'receipt',0,lang||recLang()); posToast('🖨 '+invCode(s)); }
 vRecent=vReprint;
+
+/* ===== شاشة ما بعد الدفع (مثل الكاشير الهولندي): Kassabon + ختم TRANSACTIE VOLTOOID/VOLGENDE + BTW + Geschiedenis ===== */
+const DONE_T={
+  nl:{bon:'Kassabon',paid:'BETAALD',part:'NIET VOLLEDIG BETAALD',hint:'Klik op de bonregels om dit scherm te legen.',disc:'Kortingsbedrag',tot:'Totaal',hist:'Geschiedenis',rest:'Restant',chg:'Teruggave',round:'Afronding',cash:'Contant',card:'PIN',credit:'Op rekening',t1:'TRANSACTIE',t2:'VOLTOOID',t3:'VOLGENDE',ref:'Terugbetaling'},
+  en:{bon:'Receipt',paid:'PAID',part:'NOT FULLY PAID',hint:'Click the receipt lines to clear this screen.',disc:'Discount',tot:'Total',hist:'History',rest:'Remaining',chg:'Change',round:'Rounding',cash:'Cash',card:'Card',credit:'On account',t1:'TRANSACTION',t2:'COMPLETED',t3:'NEXT',ref:'Refund'},
+  ar:{bon:'إيصال',paid:'مدفوع',part:'غير مسدّد بالكامل',hint:'اضغط على أسطر الإيصال لتفريغ الشاشة.',disc:'مبلغ الخصم',tot:'المجموع',hist:'السجل',rest:'المتبقي',chg:'الباقي للزبون',round:'تقريب',cash:'نقداً',card:'بطاقة',credit:'آجل',t1:'العملية',t2:'مكتملة',t3:'التالي',ref:'المبلغ المسترد'}};
+function doneHtml(){
+  const s=doneSale, L=curL(), T=DONE_T[L]||DONE_T.nl, nlf=L!=='en'&&L!=='ar'||L==='nl';
+  const m=x=>{ const v=r2(num(x)).toFixed(2); return (L==='en'||L==='ar')?v:v.replace('.',','); };
+  const pays=(s.payments&&s.payments.length)?s.payments:[], dueLeft=Math.max(0,r2(s.total-s.paid)), part=r2(s.total-s.paid)>0.004;
+  const pm=n=>n==='نقداً'?T.cash:n==='بطاقة'?T.card:n==='آجل'?T.credit:n;
+  const vb=(typeof vatBreak==='function')?vatBreak(s.lines,s.discount):[];
+  const lines=s.lines.map(l=>{ const q=l.weighed?(Math.round(num(l.qty)*1000)/1000)+' kg':num(l.qty)+' x'; const mx=num(l.mx); return `<div class="dn_l"><span>${esc(q)} ${esc(lnm(l,L))}</span><b>${m(lineTotal(l))}</b></div>${mx>0.004?`<div class="dn_l dn_d"><span>${T.disc}${l.mxn?' — '+esc(l.mxn):''}</span><b>-${m(mx)}</b></div>`:''}`; }).join('')+(num(s.discount)>0.004?`<div class="dn_l dn_d"><span>${T.disc}</span><b>-${m(s.discount)}</b></div>`:'');
+  const stamp=`<svg viewBox="0 0 300 300" width="190" height="190" style="display:block;margin:4px auto;opacity:.82"><defs><path id="dnA" d="M45,150 A105,105 0 0 1 255,150"/><path id="dnB" d="M60,162 A90,90 0 0 0 240,162"/></defs>
+    <circle cx="150" cy="150" r="138" fill="none" stroke="#3a4046" stroke-width="7"/><circle cx="150" cy="150" r="124" fill="none" stroke="#3a4046" stroke-width="2"/><circle cx="150" cy="150" r="88" fill="none" stroke="#3a4046" stroke-width="2"/>
+    <text font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="30" fill="#3a4046" letter-spacing="3"><textPath href="#dnA" startOffset="50%" text-anchor="middle">${esc(T.t1)}</textPath></text>
+    <text font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="24" fill="#3a4046" letter-spacing="3"><textPath href="#dnB" startOffset="50%" text-anchor="middle" dominant-baseline="hanging">${esc(T.t2)}</textPath></text>
+    <g fill="#3a4046" font-size="17"><text x="108" y="108">★</text><text x="134" y="98">★</text><text x="160" y="98">★</text><text x="186" y="108">★</text><text x="118" y="205">★</text><text x="141" y="212">★</text><text x="164" y="212">★</text><text x="187" y="205">★</text></g>
+    <g transform="rotate(-18 150 150)"><rect x="12" y="112" width="276" height="76" rx="12" fill="#3a4046"/><text x="150" y="168" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="46" fill="#fff" letter-spacing="2">${esc(T.t3)}</text></g></svg>`;
+  return `<div class="dn" style="padding:10px 14px;cursor:pointer;color:#3a3f45;font-family:Consolas,'Courier New',monospace">
+   <style>.dn_l{display:flex;justify-content:space-between;gap:10px;font-size:18px;padding:2px 0}.dn_d{padding-inline-start:26px;color:#4a5058}.dn table{border-collapse:collapse}.dn td,.dn th{padding:1px 14px 1px 0;font-size:15px;text-align:right;font-weight:normal;background:none;border:0}</style>
+   <div style="font-size:20px">${T.bon} ${esc(invCode(s))}</div><div style="font-size:19px;font-weight:700">${part?T.part:T.paid}</div><div style="font-size:15px;color:#667;margin-bottom:8px">${T.hint}</div>
+   <div>${lines}</div>${stamp}
+   <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:6px"><table dir="ltr"><tr><th>BTW%</th><th>Omzet</th><th>BTW</th></tr>${vb.map(v=>`<tr><td>${esc(v.r)}</td><td>${m(v.net)}</td><td>${m(v.vat)}</td></tr>`).join('')}</table><div style="font-size:22px">${T.tot} <b style="font-size:34px;margin-inline-start:18px">${m(s.total)}</b></div></div>
+   <div style="text-align:center;margin:8px 0 2px;font-size:15px;color:#667">-- ${T.hist} --</div>
+   <div style="font-size:17px">${pays.map(p=>`<div class="dn_l"><span>${esc(pm(p.m))}</span><span>${m(p.amt)}</span></div>`).join('')}${num(s.round)?`<div class="dn_l"><span>${T.round}</span><span>${m(s.round)}</span></div>`:''}
+    ${s.total<-0.004?`<div class="dn_l"><b>${T.ref}</b><b>${m(-s.total-num(s.round))}</b></div>`:`<div class="dn_l"><b>${T.rest}</b><b>${m(dueLeft)}</b></div>`}${doneChange>0?`<div class="dn_l"><b>${T.chg}</b><b style="font-size:26px">${m(doneChange)}</b></div>`:''}</div>
+   <div class="bar" onclick="event.stopPropagation()" style="margin-top:10px;font-family:inherit">${Object.keys(RL).map(l=>`<button class="pb" onclick="printSale(doneSale,'receipt',doneChange,'${l}')">🖨 ${langName(l)}</button>`).join('')}<button class="pb" onclick="waSale(doneSale.id)">واتساب</button><button class="pb big" onclick="doneSale=null;cartRender();posClr()">▶ ${T.t3}</button></div></div>`;
+}
