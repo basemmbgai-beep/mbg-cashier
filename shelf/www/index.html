@@ -63,12 +63,13 @@ function findName(n){n=String(n||'').trim().toLowerCase();if(!n)return[];const w
 /* ===== صورة → ضغط → Claude ===== */
 function readImg(file,max){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.7))};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
 async function askAI(imgs,extra){
-  if(!S.ai)throw new Error('ما في مفتاح ذكاء اصطناعي — أدخله بالإعدادات أو اكتب الباركود يدوياً');
-  const content=imgs.map(d=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:d.split(',')[1]}}));
-  content.push({type:'text',text:'أنت تساعد عامل رفوف في سوبرماركت هولندي. حلّل الصور (منتج على رف و/أو بطاقة سعر). أعد JSON فقط بدون أي نص آخر بهذا الشكل: {"name":"اسم المنتج كما على العبوة","brand":"","size":"الوزن أو الحجم","barcode":"أرقام الباركود إن ظهر وإلا فارغ","tag_price":رقم سعر بطاقة الرف باليورو أو null,"tag_barcode":"باركود على بطاقة الرف إن ظهر","tag_name":"اسم على البطاقة"}. '+(extra||'')});
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.ai,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:500,messages:[{role:'user',content}]})});
-  const j=await r.json();if(!r.ok)throw new Error((j.error||{}).message||'خطأ الذكاء الاصطناعي');
-  const tx=(j.content||[]).map(c=>c.text||'').join('');const m=tx.match(/\{[\s\S]*\}/);if(!m)throw new Error('لم أفهم رد الذكاء الاصطناعي');return JSON.parse(m[0])}
+  if(!S.ai)throw new Error('ما في مفتاح Gemini المجاني — أدخله بالإعدادات أو اكتب الباركود يدوياً');
+  const prompt='أنت تساعد عامل رفوف في سوبرماركت هولندي. حلّل الصور (منتج على رف و/أو بطاقة سعر). أعد JSON فقط بهذا الشكل: {"name":"اسم المنتج كما على العبوة","brand":"","size":"الوزن أو الحجم","barcode":"أرقام الباركود إن ظهر وإلا فارغ","tag_price":رقم سعر بطاقة الرف باليورو أو null,"tag_barcode":"باركود على بطاقة الرف إن ظهر","tag_name":"اسم على البطاقة"}. '+(extra||'');
+  const parts=imgs.map(d=>({inline_data:{mime_type:'image/jpeg',data:d.split(',')[1]}}));parts.push({text:prompt});
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key='+encodeURIComponent(S.ai),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({contents:[{parts}],generationConfig:{response_mime_type:'application/json'}})});
+  const j=await r.json();if(!r.ok)throw new Error(r.status===429?'انتهى الحد المجاني حالياً — جرّب بعد قليل أو اكتب الباركود':((j.error||{}).message||'خطأ الذكاء الاصطناعي'));
+  const tx=(((j.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||'').join('');const m=tx.match(/\{[\s\S]*\}/);if(!m)throw new Error('لم أفهم رد الذكاء الاصطناعي');return JSON.parse(m[0])}
+async function scanBc(dataUrl){try{if(!('BarcodeDetector' in window))return '';const im=new Image();await new Promise(r=>{im.onload=r;im.src=dataUrl});const r=await new BarcodeDetector().detect(im);return r[0]?r[0].rawValue:''}catch(e){return ''}}
 /* ===== الشاشات ===== */
 const V=$('#m');let mode='',st={};
 function go(v){st=v==='home'?{}:st;({home,set:setScr,check:()=>flow('check'),count:()=>flow('count'),list:listScr})[v]();$('#back').style.display=v==='home'?'none':'';window.scrollTo(0,0)}
@@ -76,7 +77,7 @@ function home(){$('#ttl').textContent='MBG رفوف';V.innerHTML=`<button class=
 <div class="muted" style="text-align:center">مواد محمّلة: ${CAT.length} • <a href="#" onclick="syncCat();return false">تحديث</a></div>`;}
 function setScr(){$('#ttl').textContent='الإعدادات';V.innerHTML=`<div class="card"><label>اسمك</label><input id="s_who" value="${esc(S.who)}">
 <label>Firebase Project ID (سحابة البرنامج)</label><input id="s_pid" value="${esc(S.pid)}" dir="ltr"><label>Firebase Web API Key</label><input id="s_key" value="${esc(S.key)}" dir="ltr">
-<label>مفتاح Claude API (للتعرّف على الصورة)</label><input id="s_ai" value="${esc(S.ai)}" dir="ltr" type="password"><button class="p" onclick="saveSet()">حفظ وتحديث المواد</button></div>`}
+<label>مفتاح Gemini المجاني (aistudio.google.com/apikey) — اختياري</label><input id="s_ai" value="${esc(S.ai)}" dir="ltr" type="password"><button class="p" onclick="saveSet()">حفظ وتحديث المواد</button></div>`}
 async function saveSet(){S.who=$('#s_who').value.trim();S.pid=$('#s_pid').value.trim();S.key=$('#s_key').value.trim();S.ai=$('#s_ai').value.trim();SV('cfg',S);AUTH={};SV('auth',AUTH);await syncCat();go('home')}
 function flow(m){mode=m;st={imgs:[],loc:{aisle:S.aisle,shelf:S.shelf}};$('#ttl').textContent=m==='check'?'فحص الرف':'جرد المواد';draw()}
 function draw(){
@@ -91,7 +92,8 @@ function draw(){
 async function onPhoto(inp){const f=inp.files[0];if(!f)return;st.imgs.push(await readImg(f,1000));st.err='';
   if(mode==='check'&&st.imgs.length===1&&!st.noTag){st.ask=true}
   st.busy=true;draw();
-  try{st.ai=await askAI(st.imgs);if(!st.bc&&(st.ai.barcode||st.ai.tag_barcode))st.bc=st.ai.barcode||st.ai.tag_barcode;st.it=findBc(st.bc)||findName(st.ai.name)[0]||null;st.ai.cands=findName(st.ai.name)}catch(e){st.err=e.message}
+  const bc0=await scanBc(st.imgs[st.imgs.length-1]);if(bc0&&!st.bc){st.bc=bc0;st.it=findBc(bc0)}
+  try{st.ai=S.ai?await askAI(st.imgs):{name:'',tag_price:null};if(!st.bc&&(st.ai.barcode||st.ai.tag_barcode))st.bc=st.ai.barcode||st.ai.tag_barcode;st.it=findBc(st.bc)||findName(st.ai.name)[0]||null;st.ai.cands=findName(st.ai.name)}catch(e){st.err=e.message}
   st.busy=false;draw()}
 function byBarcode(){st.bc=$('#f_bc').value;const it=findBc(st.bc);st.err='';st.it=it;st.ai=st.ai||{name:'',tag_price:null};if(!it)st.err='الباركود غير موجود بالمواد — أرسله للمراجعة';draw()}
 function pickCand(id){st.it=CAT.find(x=>x.id===id);draw()}
