@@ -1384,3 +1384,38 @@ function qcPrint(ids){ const E=ids.map(id=>_qcT.find(t=>t.id===id)).filter(Boole
     if(ids.length){ const now=Date.now(); ids.forEach(id=>{ const t=_qcT.find(x=>x.id===id); const n=(t.printN||0)+1; shTaskSet(id,{status:'printed',printedAt:now,printN:n}).catch(()=>{}); t.status='printed'; t.printedAt=now; t.printN=n; }); window._shCtx=null; setTimeout(()=>{ try{ closeModal(); }catch(e){} _qcTab='arch'; qcDlg(true); },3000); }
     return r; }; })();
 (function(){ const ov=vItems; vItems=function(){ ov.apply(this,arguments); const b=document.getElementById('sh_btn'); if(!b||document.getElementById('qc_btn')) return; const a=document.createElement('button'); a.id='qc_btn'; a.textContent='📋 جداول التسعير'; a.onclick=()=>qcDlg(); b.parentElement.appendChild(a); }; })();
+
+/* ===== طباعة بون قديم: بحث بباركود الفاتورة أو من فواتير اليوم ===== */
+let _rp={q:'',per:'day',pay:'',sel:null,d:''};
+const _rpTime=s=>{ const t=String(s.time||''); const m=t.match(/(\d{1,2}:\d{2})/); return m?m[1]:''; };
+function _rpList(){ const q=_rp.q.trim().toLowerCase(); const t=today(); const dt=new Date(t+'T00:00:00'); const ago=n=>fdate(new Date(dt.getTime()-n*864e5));
+  let L=db.sales.filter(s=>s.wh===cu.wh||(cu.role==='manager'&&_rp.all));
+  if(!q){ if(_rp.per==='day') L=L.filter(s=>s.date===t); else if(_rp.per==='yday') L=L.filter(s=>s.date===ago(1)); else if(_rp.per==='week') L=L.filter(s=>s.date>=ago(6)); else if(_rp.per==='date'&&_rp.d) L=L.filter(s=>s.date===_rp.d); }
+  if(_rp.pay) L=L.filter(s=>salePays(s).some(p=>_rp.pay==='cash'?p.m==='نقداً':p.m!=='نقداً'));
+  if(q){ L=L.filter(s=>invCode(s).toLowerCase()===q||String(s.no)===q||invCode(s).toLowerCase().includes(q)||(s.cashier||'').toLowerCase().includes(q)||s.lines.some(l=>(l.name||'').toLowerCase().includes(q)||String(l.barcode||'')===q)||fmt(s.total)===q); }
+  return L.slice().sort((a,b)=>((b.date||'')+(b.time||'')).localeCompare((a.date||'')+(a.time||''))||b.no-a.no).slice(0,400); }
+function vReprint(){ camStopSafe(); _rp.sel=null; _rp.q=''; _rp.per='day'; _rp.pay=''; rpDraw(true); setTimeout(()=>{ const i=document.getElementById('rp_q'); if(i) i.focus(); },50); }
+function camStopSafe(){ try{ camStop(); }catch(e){} }
+function rpDraw(first){ const L=_rpList(); if(!L.find(s=>s.id===_rp.sel)) _rp.sel=L[0]?L[0].id:null; const S=L.find(s=>s.id===_rp.sel);
+  const tot=r2(L.reduce((a,s)=>a+num(s.total),0)); const chip=(k,v,t,cur0)=>`<button class="rpc ${cur0===v?'on':''}" onclick="${k}">${t}</button>`;
+  const list=L.map(s=>{ const pays=salePays(s); const ic=pays.map(p=>p.m==='نقداً'?'💶':p.m==='بطاقة'?'💳':'🔖').join(''); const first=s.lines[0]; return `<div class="rpr ${s.id===_rp.sel?'on':''}" data-id="${s.id}" onclick="_rp.sel='${s.id}';rpDraw()" ondblclick="rpPrint()"><div class="rpt">${esc(_rpTime(s)||'')}<small>${esc((s.date||'').slice(5))}</small></div><div class="rpm"><b>${invCode(s)}</b><span>${s.lines.length} ${'مادة'} — ${esc(first?first.name:'')}${s.lines.length>1?' …':''}</span><span class="muted">${esc(s.cashier||'')}</span></div><div class="rpa"><b>${fmt(s.total)}</b><span>${ic}</span></div></div>`; }).join('')||'<div class="muted" style="padding:20px;text-align:center">لا توجد فواتير مطابقة</div>';
+  const prev=S?`<div class="rpp"><div class="rcpt" dir="ltr" style="background:#fff;color:#000;border:1px solid #bbb;padding:12px;font-size:13px;max-width:340px;margin:0 auto;box-shadow:0 3px 12px #0003">${receiptHtml(S,0,recLang())}</div></div>`:'<div class="muted" style="padding:30px;text-align:center">اختر فاتورة</div>';
+  const langs=Object.keys(RL).map(l=>`<button onclick="rpPrint('${l}')">${langName(l)}</button>`).join('');
+  ovShow('🖨 طباعة بون قديم','',`<style>.rpc{padding:7px 14px;border-radius:20px;border:1px solid #9ab;background:#fff;font-size:14px}.rpc.on{background:#2b5fb4;color:#fff;border-color:#2b5fb4}.rpr{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:10px;background:#fff;border:2px solid transparent;margin-bottom:6px;cursor:pointer}.rpr.on{border-color:#2b5fb4;background:#eaf1ff}.rpt{font-size:20px;font-weight:700;min-width:62px;text-align:center;display:flex;flex-direction:column}.rpt small{font-size:11px;color:#667;font-weight:400}.rpm{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0}.rpm span{font-size:12px;color:#556;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rpa{text-align:left;display:flex;flex-direction:column;align-items:flex-end;font-size:18px}.rpp{padding:6px}</style>
+   <div style="display:grid;grid-template-columns:minmax(340px,430px) 1fr;gap:14px;height:calc(100vh - 90px)">
+    <div style="display:flex;flex-direction:column;min-height:0"><input id="rp_q" value="${esc(_rp.q)}" placeholder="🔍 امسح باركود الفاتورة أو اكتب الرقم / مادة / موظف / المبلغ" style="font-size:18px;padding:12px;margin-bottom:8px" autocomplete="off">
+     <div class="bar" style="margin:0 0 6px;gap:6px">${chip("_rp.per='day';rpDraw()",'day','اليوم',_rp.per)}${chip("_rp.per='yday';rpDraw()",'yday','أمس',_rp.per)}${chip("_rp.per='week';rpDraw()",'week','7 أيام',_rp.per)}${chip("_rp.per='all';rpDraw()",'all','الكل',_rp.per)}<input type="date" value="${esc(_rp.d)}" onchange="_rp.d=this.value;_rp.per='date';rpDraw()" style="padding:5px"></div>
+     <div class="bar" style="margin:0 0 6px;gap:6px">${chip("_rp.pay='';rpDraw()",'','كل الدفعات',_rp.pay)}${chip("_rp.pay='cash';rpDraw()",'cash','💶 نقداً',_rp.pay)}${chip("_rp.pay='card';rpDraw()",'card','💳 بطاقة/أخرى',_rp.pay)}</div>
+     <div class="muted" style="margin-bottom:6px">${L.length} فاتورة — المجموع <b>${fmt(tot)}</b></div><div id="rp_l" style="overflow:auto;flex:1">${list}</div></div>
+    <div style="display:flex;flex-direction:column;min-height:0"><div style="overflow:auto;flex:1;background:#d9dde3;border-radius:12px;padding:10px">${prev}</div>
+     <div class="bar" style="margin-top:8px;gap:6px"><button class="big" style="font-size:20px;padding:12px 22px" onclick="rpPrint()" ${S?'':'disabled'}>🖨 طباعة (Enter)</button>${langs}<button onclick="rpPrint(null,'a4')">A4</button><button onclick="${S?`waSale('${S.id}')`:''}">واتساب</button></div></div></div>`);
+  const qi=document.getElementById('rp_q'); if(qi){ if(!first){ qi.focus(); const n=qi.value.length; try{ qi.setSelectionRange(n,n); }catch(e){} }
+    qi.oninput=()=>{ _rp.q=qi.value; _rp.sel=null; rpDraw(); };
+    qi.onkeydown=e=>{ const L2=_rpList(); const i=L2.findIndex(s=>s.id===_rp.sel);
+      if(e.key==='Enter'){ e.preventDefault(); if(_rp.q.trim()){ const ex=L2.find(s=>invCode(s).toLowerCase()===_rp.q.trim().toLowerCase()||String(s.no)===_rp.q.trim()); if(ex) _rp.sel=ex.id; } rpPrint(); }
+      else if(e.key==='ArrowDown'){ e.preventDefault(); if(L2[i+1]){ _rp.sel=L2[i+1].id; rpKeep(); } }
+      else if(e.key==='ArrowUp'){ e.preventDefault(); if(L2[i-1]){ _rp.sel=L2[i-1].id; rpKeep(); } }
+      else if(e.key==='Escape'){ ovClose(); } }; } }
+function rpKeep(){ const sc=document.getElementById('rp_l'), top=sc?sc.scrollTop:0; rpDraw(); const n=document.getElementById('rp_l'); if(n){ n.scrollTop=top; const e=n.querySelector('.rpr.on'); if(e&&e.scrollIntoView) e.scrollIntoView({block:'nearest'}); } }
+function rpPrint(lang,mode){ const s=db.sales.find(x=>x.id===_rp.sel); if(!s) return; printSale(s,mode||'receipt',0,lang||recLang()); posToast('🖨 '+invCode(s)); }
+vRecent=vReprint;
