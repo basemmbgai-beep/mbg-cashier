@@ -1519,7 +1519,7 @@ async function loyScan(q){ try{ posToast('⏳ …'); const c=await loyFind(q); i
 const loyEarn=t=>{ const c=loyCfg(), p=num(c.per)>0?num(c.per):10; return c.on&&t>0?Math.floor(r2(t)/p+1e-9):0; };
 (function(){ const o=cashierEnter; cashierEnter=function(raw){ const q=String(raw).trim(); try{ if(q&&loyIsQr(q)&&!saleByCode(q)&&!findItem(q)&&!(findItems?findItems(q):[]).length&&!searchItems(q).length) return loyScan(q); }catch(e){} return o(raw); }; })();
 (function(){ const o=payFinish; payFinish=function(ch,debt){ const L=loyCust, prev=doneSale; o(ch,debt); if(L&&doneSale&&doneSale!==prev){ loyAward(doneSale,L); } }; })();
-async function loyAward(s,L){ const e=loyEarn(s.total); L.earned=e; L.after=L.points+e; L.done=true; s.loy={id:L.id,name:L.name,before:L.points,earned:e,after:L.after};
+async function loyAward(s,L){ const e=loyEarn(s.total); L.earned=e; L.after=L.points+e; L.done=true; s.loy={id:L.id,name:L.name,before:L.points,earned:e,after:L.after,gifts:(L.gifts||[]).map(g=>({n:g.n,why:g.why}))};
   if(e>0&&loyCfg().write){ (db.loyQ=db.loyQ||[]).push({sale:s.id,id:L.id,n:e}); } save(); try{ custUpdate(); }catch(x){} loyFlush(); }
 let loyBusy=false;
 async function loyFlush(){ const q=db.loyQ; if(!q||!q.length||loyBusy||!navigator.onLine||!zc().refresh) return; loyBusy=true; const cf=loyCfg();
@@ -1532,7 +1532,7 @@ let loyMsg=''; setInterval(()=>{ try{ loyFlush(); }catch(e){} },30000);
   let b=d.getElementById('loyb'); if(!b){ const st=d.createElement('style'); st.textContent=`#loyb{position:fixed;top:1.6vh;right:2vw;z-index:20;background:#4b2a86;color:#fff;border:.5vh solid #ffb43a;border-radius:2vh;padding:1.2vh 2vw;font-family:Verdana,Tahoma,Arial,sans-serif;text-align:center;min-width:18vw;box-shadow:0 .6vh 2vh rgba(0,0,0,.4)}#loyb .n{font-size:3vh;font-weight:bold}#loyb .p{font-size:2.6vh;margin-top:.3vh}#loyb .p b{color:#ffd43b;font-size:3.6vh}#loyb .e{font-size:2.6vh;color:#7dffa0}`; d.head.appendChild(st); b=d.createElement('div'); b.id='loyb'; d.body.appendChild(b); }
   if(!loyCust||!cf.on){ b.style.display='none'; return; }
   const L=loyCust, tot=doneSale?doneSale.total:(cart.length?cartTotal():0), e=L.done?L.earned:loyEarn(tot), cnt=L.done?L.after:L.points;
-  b.style.display='block'; b.innerHTML=`${cf.showName?`<div class="n">⭐ ${esc(L.name)}</div>`:'<div class="n">⭐ Klantenkaart</div>'}<div class="p">Uw punten: <b>${cnt}</b></div><div class="e">${L.done?'Verdiend':'Te verdienen'}: +${e}</div>`; }; })();
+  b.style.display='block'; b.innerHTML=`${cf.showName?`<div class="n">⭐ ${esc(L.name)}</div>`:'<div class="n">⭐ Klantenkaart</div>'}<div class="p">Uw punten: <b>${cnt}</b></div><div class="e">${L.done?'Verdiend':'Te verdienen'}: +${e}</div>${(L.gifts||[]).map(g=>`<div class="e" style="color:#ffd43b">🎁 Cadeau +${g.n}${g.why?' — '+esc(g.why):''}</div>`).join('')}`; }; })();
 /* الإعدادات */
 function loyDlg(){ const c=loyCfg(), f=(id,l,v,ph)=>`<label class="f"><span>${l}</span><input id="${id}" dir="ltr" value="${esc(v)}" placeholder="${ph||''}"></label>`;
   modal('⭐ نقاط العملاء وQR الزبون',`<label><input type="checkbox" id="ly_on" style="width:auto" ${c.on?'checked':''}> تفعيل نقاط العملاء (مسح QR الزبون بالكاشير)</label><br>
@@ -1559,3 +1559,15 @@ function roundDlg(){ const st=db.settings, m=st.roundMode||(String(st.roundCash)
    <div class="muted" style="margin-top:6px">خطوة التقريب لكل عملة (0 = بدون تقريب) — يمكن تعديلها يدوياً:</div>
    <table class="tbl">${Object.keys(NM).map((c,i)=>`<tr><td><b>${NM[c]}</b></td><td><input id="rd_${i}" type="number" step="0.01" min="0" style="width:90px" value="${tb[c]}" dir="ltr"></td><td class="muted" style="font-size:12px">${ex(c,num(tb[c]))}</td></tr>`).join('')}</table>`,
    [{t:'حفظ',big:1,fn:()=>{ st.roundMode=val('rd_m'); delete st.roundScope; st.roundTbl={}; Object.keys(NM).forEach((c,i)=>{ st.roundTbl[c]=Math.max(0,num(val('rd_'+i))); }); delete st.roundCash; save(); posToast('✔ تم حفظ إعداد التقريب'); }},{t:'إغلاق'}]); }
+
+/* إهداء نقاط إضافية للزبون (مع السبب ومستخدم الكاشير) */
+function loyGift(){ if(!loyCust) return posToast('امسح QR الزبون أولاً'); const L=loyCust;
+  const hist=(db.loyGifts||[]).filter(g=>g.id===L.id).slice(-5).reverse();
+  modal('🎁 إهداء نقاط — '+esc(L.name),`<div class="muted">نقاطه الحالية: <b>${L.done?L.after:L.points}</b></div>
+   <label class="f"><span>عدد النقاط</span><input id="lg_n" type="number" min="1" step="1" inputmode="numeric" dir="ltr" style="font-size:22px"></label>
+   <label class="f"><span>السبب (يظهر بجانبها)</span><input id="lg_w" placeholder="مثال: اعتذار عن تأخير / عيد ميلاده / منتج منتهي"></label>
+   ${hist.length?`<div class="muted">آخر الإهداءات: ${hist.map(g=>`+${g.n} (${esc(g.why)}) — ${esc(g.by)}`).join(' | ')}</div>`:''}`,
+   [{t:'إهداء',big:1,fn:()=>{ const n=Math.floor(num(val('lg_n'))), why=val('lg_w').trim(); if(!(n>0)){ alert('اكتب عدد النقاط'); return false; } if(!why){ alert('اكتب السبب'); return false; }
+     const g={id:L.id,name:L.name,n,why,by:(cu&&cu.name)||'',time:nowStr()}; (db.loyGifts=db.loyGifts||[]).push(g); (L.gifts=L.gifts||[]).push({n,why});
+     if(L.done){ L.after+=n; if(doneSale&&doneSale.loy){ doneSale.loy.after=L.after; (doneSale.loy.gifts=doneSale.loy.gifts||[]).push({n,why}); } } else L.points+=n;
+     if(loyCfg().write) (db.loyQ=db.loyQ||[]).push({sale:'gift',id:L.id,n}); save(); loyFlush(); try{ custUpdate(); }catch(e){} posToast('🎁 +'+n+' — '+L.name); }},{t:'إلغاء'}]); }
