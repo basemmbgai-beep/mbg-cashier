@@ -2001,7 +2001,8 @@ function loginTiles(){
   const ac=db.account, all=[{id:'owner',name:ac.company.name,role:'manager',owner:1},...db.users];
   const rec=recGet(), rank=u=>{ const k=rec.indexOf(u.id); return k<0?99:k; };
   const list=all.map((u,i)=>[u,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]);
-  $('#l_body').innerHTML=`<div class="ltiles lscroll">${list.map(u=>`<button class="ltile" onclick="pinOpen('${u.id}')">${lAvatar(u)}<b>${esc(u.name)}</b><small>${{manager:'مدير',accountant:'محاسب',cashier:'كاشير'}[u.role]||''}</small></button>`).join('')}</div>`;
+  const n=list.length, cfg=n<=1?[1,190]:n===2?[2,170]:n===3?[3,125]:n===4?[2,130]:n<=6?[3,105]:[4,84]; $('#l_body').innerHTML=`<div class="ltiles lscroll" style="--av:${cfg[1]}px;grid-template-columns:repeat(${cfg[0]},minmax(0,1fr))!important;${n===1?'max-width:240px;margin-inline:auto;':''}">${list.map(u=>`<button class="ltile" onclick="pinOpen('${u.id}')">${lAvatar(u)}<b>${esc(u.name)}</b><small>${{manager:'مدير',accountant:'محاسب',cashier:'كاشير'}[u.role]||''}</small></button>`).join('')}</div>${n>8?'<div class="center muted" style="font-size:13px">⇅ اسحب الشريط الأزرق لرؤية باقي الموظفين</div>':''}`;
+  if(n>8) lBar();
   const sc=document.getElementById('l_scan'); if(sc) sc.focus();
 }
 function pinOpen(id){
@@ -2010,3 +2011,16 @@ function pinOpen(id){
   pinDots();
 }
 document.addEventListener('keydown',e=>{ if(!session&&_pinUser&&document.getElementById('l_dots')){ window._lsb=window._lsb||{b:'',t:0}; const now=Date.now(); if(now-window._lsb.t>80) window._lsb.b=''; window._lsb.t=now; if(e.key.length===1) window._lsb.b+=e.key; else if(e.key==='Enter'&&window._lsb.b.length>=6){ const v=window._lsb.b; window._lsb.b=''; _pinBuf=''; e.stopImmediatePropagation(); e.preventDefault(); scanLogin(v); } } },true);
+
+function lBar(){ const sc=document.querySelector('.lscroll'); if(!sc||sc.parentNode.classList.contains('lwrap')) return;
+  sc.style.overflowY='hidden'; const w=document.createElement('div'); w.className='lwrap'; sc.parentNode.insertBefore(w,sc); w.appendChild(sc);
+  const bar=document.createElement('div'); bar.className='lbar'; bar.innerHTML='<button class="lbu" type="button">▲</button><div class="ltr"><div class="lth"></div></div><button class="lbd" type="button">▼</button>'; w.appendChild(bar);
+  const tr=bar.querySelector('.ltr'), th=bar.querySelector('.lth'), step=170;
+  const upd=()=>{ const r=sc.clientHeight/sc.scrollHeight, h=Math.max(46,tr.clientHeight*r), max=tr.clientHeight-h, p=sc.scrollTop/(sc.scrollHeight-sc.clientHeight||1); th.style.height=h+'px'; th.style.top=(max*p)+'px'; };
+  bar.querySelector('.lbu').onclick=()=>{ sc.scrollTop-=step; }; bar.querySelector('.lbd').onclick=()=>{ sc.scrollTop+=step; };
+  sc.addEventListener('scroll',upd); sc.addEventListener('wheel',ev=>{ ev.preventDefault(); sc.scrollTop+=ev.deltaY; },{passive:false});
+  let drag=null; th.onpointerdown=ev=>{ drag={y:ev.clientY,s:sc.scrollTop}; th.setPointerCapture(ev.pointerId); };
+  th.onpointermove=ev=>{ if(!drag) return; const h=th.offsetHeight, max=tr.clientHeight-h; sc.scrollTop=drag.s+(ev.clientY-drag.y)*(sc.scrollHeight-sc.clientHeight)/(max||1); };
+  th.onpointerup=()=>{ drag=null; };
+  tr.onclick=ev=>{ if(ev.target===tr) sc.scrollTop+=(ev.offsetY>th.offsetTop?1:-1)*step; };
+  setTimeout(upd,0); }
