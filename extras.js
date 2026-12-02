@@ -1314,3 +1314,34 @@ function plReport(){ if(!pgCanEdit()) return alert('للمدير فقط');
   draw(); }
 (function(){ const ov=vItems; vItems=function(){ ov.apply(this,arguments); if(!pgCanEdit()) return; const b=document.getElementById('sh_btn')||[...document.querySelectorAll('#main .bar button')].find(x=>/مادة جديدة/.test(x.textContent)); if(!b||document.getElementById('pl_btn')) return; const a=document.createElement('button'); a.id='pl_btn'; a.textContent='📊 تقرير تعديل الأسعار'; a.onclick=plReport; b.parentElement.appendChild(a); }; })();
 (function(){ const o=findDlg; findDlg=function(q0,keep){ o(q0,keep); const e=document.getElementById('f_ed'); if(!e||!pgCanEdit()||document.getElementById('f_hist')) return; const b=document.createElement('button'); b.id='f_hist'; b.textContent='📜 سجل الأسعار'; b.onclick=()=>{ const it=window._res&&window._res[_fSel]; if(it) plItemDlg((it.it||it).id); }; e.parentElement.insertBefore(b,e.nextSibling); }; })();
+
+/* ===== رقابة التسعير: مواد مشابهة بأسعار مختلفة → توحيد الأسعار ===== */
+const _simWt=it=>{ try{ return _nz(wtTxt(it,'en')).replace(/\s/g,''); }catch(e){ return ''; } };
+function _simTok(it){ const L=[it.name,(it.names||{}).nl,(it.names||{}).en,(it.names||{}).ar,(it.names||{}).de,(it.names||{}).tr].filter(Boolean); const sets=[];
+  L.forEach(n=>{ const t=new Set(_nz(n).split(' ').filter(x=>x.length>1&&!/^\d+([.,]\d+)?(l|ml|kg|g|gr|cl|st|x|lt|ltr|لتر|كغ|غ|غرام|مل)?$/.test(x)&&!/^(l|ml|kg|g|gr|cl|st|lt|ltr|لتر|كغ|غ|غرام|مل)$/.test(x))); if(t.size) sets.push(t); }); return sets; }
+function simFind(it){ if(!it) return []; const A=_simTok(it); if(!A.length) return []; const wa=_simWt(it); const out=[];
+  db.items.forEach(o=>{ if(o.id===it.id||o.off) return; const wb=_simWt(o); if(wa&&wb&&wa!==wb) return; const B=_simTok(o); let best=0;
+    A.forEach(a=>B.forEach(b=>{ let inter=0; a.forEach(t=>{ if(b.has(t)) inter++; }); const un=a.size+b.size-inter; const j=un?inter/un:0; if(inter>=2&&j>best) best=j; }));
+    if(best>=0.5&&_nz(o.name)!==_nz(it.name)) out.push({it:o,s:best}); });
+  return out.sort((x,y)=>y.s-x.s).map(x=>x.it).slice(0,25); }
+let _simDone=new Set();
+function simDlg(it,sims,fin){ const grp=[it,...sims]; const prices=[...new Map(grp.map(i=>[r2(num(i.price)),0])).keys()].sort((a,b)=>a-b); const cnt=p=>grp.filter(i=>r2(num(i.price))===p).length;
+  plOv(`<h3 style="margin:0 0 6px">⚠ مواد مشابهة بأسعار مختلفة</h3><div class="muted" style="margin-bottom:8px">المادة <b>${esc(it.name)}</b> (${fmt(it.price)}${cur()}) لها مواد مشابهة قديمة. اختر السعر الموحّد وحدد المواد.</div>
+   <div style="max-height:36vh;overflow:auto"><table class="tbl"><thead><tr><th></th><th>المادة</th><th>الوزن</th><th>السعر</th></tr></thead><tbody>${grp.map((i,k)=>`<tr style="${k===0?'background:#fff6d6':''}"><td><input type="checkbox" class="sm_c" data-id="${i.id}" checked></td><td>${esc(i.name)}${k===0?' <b>(الجديدة)</b>':''}</td><td>${esc(_simWt(i)?wtTxt(i,'en'):'')}</td><td${r2(num(i.price))!==r2(num(it.price))?' style="color:#c0392b"':''}><b>${fmt(i.price)}</b></td></tr>`).join('')}</tbody></table></div>
+   <div class="bar" style="margin-top:8px">${prices.map((p,k)=>`<label style="border:1px solid #9bb;border-radius:8px;padding:6px 10px"><input type="radio" name="sm_p" value="${p}" ${p===r2(num(it.price))?'checked':''}> ${fmt(p)}${cur()} <small>(${cnt(p)} مادة)</small></label>`).join('')}<label style="border:1px solid #9bb;border-radius:8px;padding:6px 10px"><input type="radio" name="sm_p" value="man"> يدوي <input id="sm_man" inputmode="decimal" style="width:80px"></label></div>
+   <div class="bar" style="margin-top:10px"><button type="button" class="big" id="sm_go">وحّد الأسعار</button><button type="button" id="sm_no">تجاهل</button></div>`,false,760);
+  document.getElementById('sm_no').onclick=()=>{ plClose(); if(fin) fin(); };
+  document.getElementById('sm_go').onclick=()=>{ const r=document.querySelector('input[name=sm_p]:checked'); let v=r?(r.value==='man'?num((document.getElementById('sm_man').value||'').replace(',','.')):num(r.value)):0; if(!(v>0)) return alert('اختر أو اكتب سعراً صحيحاً');
+    let n=0; document.querySelectorAll('.sm_c:checked').forEach(c=>{ const i=itemById(c.dataset.id); if(!i||Math.abs(num(i.price)-v)<0.004) return; plApply(i,v,{oldC:num(i.cost),src:'توحيد أسعار مواد مشابهة (مع '+it.name+')',sup:plSup(i.lastSup),auto:false,prop:v}); n++; });
+    save(); plClose(); posToast('تم توحيد السعر '+fmt(v)+' لـ '+n+' مادة'); if(typeof view!=='undefined'&&view==='items'&&typeof vItems==='function') vItems(); if(fin) fin(); }; }
+function simCheck(it,force,fin){ if(!it||_simDone.has(it.id)&&!force){ if(fin) fin(); return; } const s=simFind(it); const diff=s.filter(o=>Math.abs(num(o.price)-num(it.price))>0.004);
+  if(!(force?s.length:diff.length)){ if(force) alert('لا توجد مواد مشابهة'); if(fin) fin(); return; } _simDone.add(it.id); s.forEach(o=>_simDone.add(o.id)); simDlg(it,s,fin); }
+function simMany(list){ const q=[...new Set(list.filter(Boolean))]; const next=()=>{ const it=q.shift(); if(!it) return; simCheck(it,false,next); }; next(); }
+/* من فاتورة الشراء بعد الموافقة على الأسعار */
+(function(){ const o=plApply; plApply=function(it){ (window._plChg=window._plChg||[]).push(it); return o.apply(this,arguments); };
+  const p0=purchStockIn; purchStockIn=function(p){ window._plChg=[]; _simDone=new Set(); const r=p0.apply(this,arguments); const chg=window._plChg.slice(); setTimeout(()=>{ if(document.getElementById('plov')){ const iv=setInterval(()=>{ if(!document.getElementById('plov')){ clearInterval(iv); simMany([...chg,...window._plChg]); } },400); } else simMany(chg); },300); return r; }; })();
+/* من نموذج المادة: بعد حفظ مادة جديدة أو تغيّر سعرها */
+(function(){ const o9=itemForm; itemForm=function(id,pb,after){ const before=db.items.length, it0=id?itemById(id):null, p0=it0?num(it0.price):null; o9(id,pb,after);
+  if(pgCanEdit()){ const mb=document.getElementById('mbody'); if(mb&&!document.getElementById('sm_btn')){ const b=document.createElement('button'); b.type='button'; b.id='sm_btn'; b.textContent='🔎 مواد مشابهة'; b.style.margin='0 0 6px 6px'; b.onclick=()=>{ const cur0=id?itemById(id):null; if(cur0) simCheck(cur0,true); else alert('احفظ المادة أولاً'); }; mb.insertBefore(b,mb.firstChild); } }
+  const sv=document.querySelector('#mfoot button.big'); if(!sv) return; const f=sv.onclick;
+  sv.onclick=function(ev){ const r=f.call(this,ev); let tries=0; const iv=setInterval(()=>{ tries++; if(document.getElementById('f_nm')&&tries<40) return; clearInterval(iv); if(tries>=40) return; const saved=id?itemById(id):(db.items.length>before?db.items[db.items.length-1]:null); if(saved&&(!id||Math.abs(num(saved.price)-p0)>0.004)){ _simDone.delete(saved.id); simCheck(saved); } },400); return r; }; }; })();
