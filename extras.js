@@ -1196,23 +1196,29 @@ async function shPushCatalog(){ const c=shc(); const ws=db.items.filter(i=>!i.of
   for(let i=0;i<ws.length;i+=400) await shReq('POST',':commit',{writes:ws.slice(i,i+400)}); return ws.length; }
 async function shTaskSet(id,patch){ const f=zfields(patch); await shReq('PATCH','/tasks/'+id,{fields:f},Object.keys(patch).map(k=>'updateMask.fieldPaths='+k).join('&')); }
 let _shT=[],_shTab='print';
+const shWh=()=>(typeof cu!=='undefined'&&cu&&cu.wh)||mainWh();
+async function shApplyCount(t){ const it=itemById(t.item); if(!it||t.qty==null||isNaN(+t.qty)) return false; const wh=shWh(); const old=stockIn(it,wh); adj(it,wh,r3(+t.qty-old)); it.zd=1; it.zdt=Date.now(); (db.invLog=db.invLog||[]).push({id:uid(),time:nowStr(),item:it.id,wh,old,qty:+t.qty,aisle:t.aisle||'',shelf:t.shelf||'',who:t.who||''}); save(); await shTaskSet(t.id,{status:'done'}); t.status='done'; return true; }
 async function shelfDlg(){
   const c=shc();
   modal('📱 تطبيق الرفوف (العمال)',`<div id="sh_in"></div>`,[{t:'إغلاق'}]);
   const draw=()=>{ const L={print:'🖨 للطباعة',review:'📝 للمراجعة',count:'📦 الجرد'}; const arr=_shT.filter(t=>t.type===_shTab&&t.status!=='done').sort((a,b)=>(a.aisle||'').localeCompare(b.aisle||'',undefined,{numeric:true})||(a.shelf||'').localeCompare(b.shelf||'',undefined,{numeric:true}));
     const cnt=k=>_shT.filter(t=>t.type===k&&t.status!=='done').length;
     document.getElementById('sh_in').innerHTML=`<details ${c.pid?'':'open'} style="margin-bottom:8px"><summary>إعدادات السحابة</summary><div class="grid2"><div><label>Firebase Project ID</label><input id="sh_pid" dir="ltr" value="${esc(c.pid||'')}"></div><div><label>Web API Key</label><input id="sh_key" dir="ltr" value="${esc(c.key||'')}"></div></div><button id="sh_sv">حفظ</button></details>
-    <div class="bar"><button id="sh_push">⬆ إرسال المواد للتطبيق</button><button id="sh_pull">🔄 تحديث القوائم</button></div>
+    <div class="bar"><button id="sh_push">⬆ إرسال المواد للتطبيق</button><button id="sh_pull">🔄 تحديث القوائم</button>${_shTab==='print'&&arr.some(t=>t.item)?'<button id="sh_pall">🖨 طباعة كل القائمة ('+arr.filter(t=>t.item).length+')</button><button id="sh_dall">✔ تم للكل</button>':''}${_shTab==='count'&&arr.some(t=>t.item&&t.qty!=null)?'<button id="sh_capall">📦 تطبيق كل الجرد على المخزون</button>':''}</div>
     <div class="bar">${['print','review','count'].map(k=>`<button class="${_shTab===k?'big':''}" data-t="${k}">${L[k]} (${cnt(k)})</button>`).join('')}</div>
-    <div style="max-height:55vh;overflow:auto"><table class="tbl"><thead><tr><th>حارة</th><th>رف</th><th>المادة</th><th>${_shTab==='count'?'الكمية':'سعر الرف / النظام'}</th><th>العامل</th><th></th></tr></thead><tbody>${arr.map(t=>`<tr><td>${esc(t.aisle)}</td><td>${esc(t.shelf)}</td><td>${t.photo?`<img src="${t.photo}" style="height:38px;vertical-align:middle;border-radius:4px;cursor:pointer" data-ph="${t.id}"> `:''}${esc(t.itemName||t.newName||t.aiName||t.barcode||'؟')}${t.note?`<br><small>${esc(t.note)}</small>`:''}</td><td>${_shTab==='count'?esc(t.qty):(t.tagPrice==null?'—':t.tagPrice)+' / '+(t.sysPrice==null?'—':t.sysPrice)}</td><td>${esc(t.who||'')}</td><td style="white-space:nowrap">${_shTab==='print'&&t.item?`<button data-a="pr" data-id="${t.id}">طباعة</button>`:''}${_shTab==='review'?`<button data-a="new" data-id="${t.id}">مادة جديدة</button>`:''}${t.item?`<button data-a="ed" data-id="${t.id}">تعديل</button>`:''}<button data-a="done" data-id="${t.id}">✔ تم</button></td></tr>`).join('')||'<tr><td colspan=6>لا شيء</td></tr>'}</tbody></table></div>`;
+    <div style="max-height:55vh;overflow:auto"><table class="tbl"><thead><tr><th>حارة</th><th>رف</th><th>المادة</th><th>${_shTab==='count'?'الكمية':'سعر الرف / النظام'}</th><th>العامل</th><th></th></tr></thead><tbody>${arr.map(t=>`<tr><td>${esc(t.aisle)}</td><td>${esc(t.shelf)}</td><td>${t.photo?`<img src="${t.photo}" style="height:38px;vertical-align:middle;border-radius:4px;cursor:pointer" data-ph="${t.id}"> `:''}${esc(t.itemName||t.newName||t.aiName||t.barcode||'؟')}${t.note?`<br><small>${esc(t.note)}</small>`:''}</td><td>${_shTab==='count'?esc(t.qty):(t.tagPrice==null?'—':t.tagPrice)+' / '+(t.sysPrice==null?'—':t.sysPrice)}</td><td>${esc(t.who||'')}</td><td style="white-space:nowrap">${_shTab==='print'&&t.item?`<button data-a="pr" data-id="${t.id}">طباعة</button>`:''}${_shTab==='review'?`<button data-a="new" data-id="${t.id}">مادة جديدة</button>`:''}${_shTab==='count'&&t.item&&t.qty!=null?`<button data-a="cap" data-id="${t.id}">تطبيق على المخزون</button>`:''}${t.item?`<button data-a="ed" data-id="${t.id}">تعديل</button>`:''}<button data-a="done" data-id="${t.id}">✔ تم</button></td></tr>`).join('')||'<tr><td colspan=6>لا شيء</td></tr>'}</tbody></table></div>`;
     const q=s=>document.querySelector(s);
     q('#sh_sv').onclick=()=>{ c.pid=q('#sh_pid').value.trim(); c.key=q('#sh_key').value.trim(); _shAuth=null; save(); posToast('تم الحفظ'); };
     q('#sh_push').onclick=async()=>{ try{ q('#sh_push').disabled=true; const n=await shPushCatalog(); posToast('أُرسلت '+n+' مادة للتطبيق'); }catch(e){ alert(e.message); } q('#sh_push').disabled=false; };
     q('#sh_pull').onclick=load;
+    if(q('#sh_pall')) q('#sh_pall').onclick=()=>{ const seen=new Set(); const l=arr.filter(t=>t.item&&!seen.has(t.item)&&seen.add(t.item)).map(t=>itemById(t.item)).filter(Boolean); if(!l.length) return alert('لا توجد مواد معروفة بالقائمة'); itemPrintDlg(l); setTimeout(()=>{ const a=document.getElementById('pr_all'); if(a) a.checked=true; },80); };
+    if(q('#sh_dall')) q('#sh_dall').onclick=async()=>{ if(!confirm('تعليم كل بنود الطباعة "تم"؟')) return; try{ for(const t of arr){ await shTaskSet(t.id,{status:'done'}); t.status='done'; } }catch(e){ alert(e.message); } draw(); };
+    if(q('#sh_capall')) q('#sh_capall').onclick=async()=>{ const l=arr.filter(t=>t.item&&t.qty!=null&&itemById(t.item)); if(!l.length) return; if(!confirm('سيتم ضبط مخزون '+l.length+' مادة حسب الجرد (المستودع: '+whName(shWh())+'). متابعة؟')) return; let n=0; try{ for(const t of l){ if(await shApplyCount(t)) n++; } }catch(e){ alert(e.message); } posToast('تم تطبيق الجرد على '+n+' مادة'); draw(); };
     document.querySelectorAll('#sh_in [data-t]').forEach(b=>b.onclick=()=>{ _shTab=b.dataset.t; draw(); });
     document.querySelectorAll('#sh_in [data-ph]').forEach(im=>im.onclick=()=>{ const w=window.open(); w.document.write('<img src="'+im.src+'" style="max-width:100%">'); });
     document.querySelectorAll('#sh_in [data-a]').forEach(b=>b.onclick=async()=>{ const t=_shT.find(x=>x.id===b.dataset.id); if(!t) return; const a=b.dataset.a;
       if(a==='done'){ try{ await shTaskSet(t.id,{status:'done'}); t.status='done'; draw(); }catch(e){ alert(e.message); } }
+      else if(a==='cap'){ if(await shApplyCount(t)){ posToast('تم ضبط المخزون'); } draw(); }
       else if(a==='pr'){ const it=itemById(t.item); if(it) itemPrintDlg([it]); }
       else if(a==='ed'){ if(itemById(t.item)) itemForm(t.item); }
       else if(a==='new'){ itemForm(null,t.barcode||''); setTimeout(()=>{ const n=document.getElementById('f_nm'); if(n&&!n.value) n.value=t.newName||t.aiName||''; },60); } }); };
@@ -1233,3 +1239,13 @@ function appExitAny(){ try{ if(typeof cu!=='undefined'&&cu&&typeof db!=='undefin
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',add); else add();
   new MutationObserver(()=>{ if(!bx.isConnected) add(); upd(); }).observe(document.documentElement,{childList:true,subtree:true}); setInterval(upd,800);
 })();
+
+/* ===== إشعار فوري عند وصول شيء من تطبيق الرفوف ===== */
+let _shSeen=null,_shNew=0;
+async function shPoll(){ const c=shc(); if(!c.pid||!c.key||document.hidden&&0) return; try{ const l=(await shList('tasks')).filter(t=>t.status!=='done'); const ids=new Set(l.map(t=>t.id));
+  if(_shSeen===null){ _shSeen=ids; } else { const fresh=l.filter(t=>!_shSeen.has(t.id)); if(fresh.length){ const T={print:'للطباعة',review:'للمراجعة',count:'جرد'}; const f=fresh[0]; const msg='📱 '+(f.who||'عامل')+': '+(f.itemName||f.newName||f.aiName||f.barcode||'مادة')+' ('+(T[f.type]||'')+')'+(fresh.length>1?' +'+(fresh.length-1):'');
+      _shNew+=fresh.length; posToast(msg); try{ if(window.Notification){ if(Notification.permission==='granted') new Notification('تطبيق الرفوف',{body:msg}); else if(Notification.permission==='default') Notification.requestPermission(); } }catch(e){} try{ const A=new (window.AudioContext||window.webkitAudioContext)(),o=A.createOscillator(),g=A.createGain(); o.connect(g); g.connect(A.destination); o.frequency.value=880; g.gain.value=.08; o.start(); setTimeout(()=>{ o.stop(); A.close(); },250); }catch(e){} shBadge(); }
+    _shSeen=ids; } }catch(e){} }
+function shBadge(){ const b=document.getElementById('sh_btn'); if(b) b.textContent='📱 تطبيق الرفوف'+(_shNew?' 🔴'+_shNew:''); }
+setInterval(shPoll,30000); setTimeout(shPoll,5000);
+(function(){ const o=shelfDlg; shelfDlg=function(){ _shNew=0; shBadge(); return o.apply(this,arguments); }; const ov=vItems; vItems=function(){ ov.apply(this,arguments); shBadge(); }; })();
