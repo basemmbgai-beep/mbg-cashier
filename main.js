@@ -18,6 +18,20 @@ ipcMain.handle('db:save', (_e, json) => {
   return true;
 });
 
+
+/* ===== مزامنة الأجهزة (رئيسي / فرعي) ===== */
+const syncSrv = require('./sync-server');
+let syncServer = null;
+ipcMain.handle('sync:start', (_e, o) => {
+  try { if (syncServer) { try { syncServer.close(); } catch (e) {} syncServer = null; }
+    if (!o || !o.port) return false;
+    syncServer = syncSrv.start({ port: o.port, token: o.token, run: (js) => { const w = BrowserWindow.getAllWindows()[0]; return w.webContents.executeJavaScript(js); } });
+    return true; } catch (e) { return false; }
+});
+ipcMain.handle('sync:stop', () => { try { if (syncServer) syncServer.close(); } catch (e) {} syncServer = null; return true; });
+ipcMain.handle('sync:fetch', (_e, o) => syncSrv.request(o));
+ipcMain.handle('sync:ips', () => { const r = []; const n = require('os').networkInterfaces(); Object.keys(n).forEach(k => n[k].forEach(a => { if (a.family === 'IPv4' && !a.internal) r.push(a.address); })); return r; });
+
 /* ===== فتح درج النقود (ESC/POS) ===== */
 const PS_RAW = `param([string]$Printer,[string]$B64)
 $src=@"

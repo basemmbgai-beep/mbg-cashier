@@ -10,5 +10,9 @@ contextBridge.exposeInMainWorld('api', {
   printSilent: (o) => ipcRenderer.invoke('print:silent', o),
   toggleFull: () => ipcRenderer.invoke('win:fs'),
   minimizeApp: () => ipcRenderer.invoke('win:min'),
+  syncStart: (o) => ipcRenderer.invoke('sync:start', o),
+  syncStop: () => ipcRenderer.invoke('sync:stop'),
+  syncFetch: (o) => ipcRenderer.invoke('sync:fetch', o),
+  syncIps: () => ipcRenderer.invoke('sync:ips'),
   installUpdate: () => ipcRenderer.invoke('upd:install')
 });

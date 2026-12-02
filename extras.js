@@ -1656,3 +1656,262 @@ function denImgDlg(){ const cr=db.settings.currency||'€', D=payDens(), all=[..
     const al=document.getElementById('di_all'); if(al) al.onchange=async()=>{ let n=0; for(const f of al.files){ let nm=f.name.replace(/\.[^.]+$/,'').replace(',','.'), cn=/^c/i.test(nm); nm=nm.replace(/^c/i,''); const v=parseFloat(nm); const key=all.find(x=>Math.abs(x-v)<1e-9); if(key!=null){ m()[(cn&&D.n.includes(key))?'c'+key:String(key)]=await denImgFile(f); n++; } } posToast('✔ '+n+' / '+al.files.length); ro(); };
     const cl=document.getElementById('di_clr'); if(cl) cl.onclick=()=>{ if(confirm('حذف كل صور هذه العملة؟')){ db.settings.denImg[cr]={}; ro(); } }; },50); }
 (function(){ const ov=vSettings; vSettings=function(){ ov.apply(this,arguments); const mn=document.getElementById('main'); if(!mn) return; const d=document.createElement('div'); d.className='box'; d.style.maxWidth='700px'; d.innerHTML=`<h3>🖼 صور العملة بشاشة الدفع</h3><button class="big" onclick="denImgDlg()">اختيار صور الأوراق والقطع</button>`; mn.appendChild(d); }; })();
+
+/* ===== الأجهزة والمزامنة (رئيسي / فرعي) + العمل بدون إنترنت =====
+   • الرئيسي: يشغّل خادماً على شبكة المحل فقط (مجاني، لا يحتاج إنترنت). الفرعي يسحب منه المواد والأسعار والعملاء.
+   • الفرعي يعمل بدون اتصال: يبيع نقداً ويحفظ الفواتير، وترسل تلقائياً للرئيسي عندما يعود الاتصال.
+   • أي تعديل في الرئيسي يظهر عند الفرعي زراً أصفر «تحديث البيانات». التحديث لا يمسّ الفواتير المعلّقة ولا المخرجة. */
+const SY_LOCAL=/^(sync|nextSale|nextPurchase|printCfg|drawer|scale|autoPrint|touchKb|lang$|receiptLang|labelH|labelW|bcOpts|custOn|pin$)/;
+const SY_MK=['items','categories','customers','suppliers','users','warehouses','costCenters'];
+const syCfg=()=>{ const s=db.settings; if(!s.sync) s.sync={role:'',url:'',token:'',port:8765,idx:1,name:'',mv:0,hash:'',applied:0,sent:{sales:{},shifts:{},cashmoves:{},drawerLog:{},customers:{}},devs:{}}; return s.sync; };
+const syMasterSettings=()=>{ const o={}; for(const k in db.settings){ if(!SY_LOCAL.test(k)) o[k]=db.settings[k]; } return o; };
+let syDirty=true, syOn=true, syUpd=0, syBusy=false;
+const syStrip=it=>{ const o={}; for(const k in it){ if(!/^(stocks?|batches|serials)$/.test(k)) o[k]=it[k]; } return o; };
+function syHash(){
+  const cu2=db.customers.map(c=>{ const o={}; for(const k in c){ if(!/^(points|pts|zpoints|loy.*)$/i.test(k)) o[k]=c[k]; } return o; });
+  const str=JSON.stringify([db.items.map(syStrip),db.categories,cu2,db.suppliers,db.users,db.warehouses,db.costCenters,syMasterSettings()]);
+  let h=5381; for(let i=0;i<str.length;i++){ h=((h<<5)+h+str.charCodeAt(i))|0; } return h+':'+str.length;
+}
+function syCheck(){ const c=syCfg(); if(c.role!=='main'||!syDirty) return; syDirty=false; const h=syHash(); if(h!==c.hash){ c.hash=h; c.mv=(c.mv||0)+1; } }
+const _save3=save; save=function(){ _save3(); syDirty=true; };
+
+/* ---- الجهاز الرئيسي: يخدم الأجهزة الفرعية ---- */
+function syIngest(b){
+  const c=syCfg(), dev=b.dev||{}, R=b.recs||{}; c.devs=c.devs||{}; c.devs[dev.idx||0]={name:dev.name||'',last:nowStr()};
+  const ack={sales:[],shifts:[],cashmoves:[],drawerLog:[],customers:[]};
+  (R.customers||[]).forEach(x=>{ if(!db.customers.some(z=>z.id===x.id)) db.customers.push(x); ack.customers.push(x.id); });
+  (R.shifts||[]).forEach(x=>{ const i=db.shifts.findIndex(z=>z.id===x.id); if(i>=0) db.shifts[i]=x; else db.shifts.push(x); ack.shifts.push(x.id); });
+  (R.cashmoves||[]).forEach(x=>{ if(!db.cashmoves.some(z=>z.id===x.id)) db.cashmoves.push(x); ack.cashmoves.push(x.id); });
+  (R.drawerLog||[]).forEach(x=>{ const g=JSON.stringify(x); if(!db.drawerLog.some(z=>JSON.stringify(z)===g)) db.drawerLog.push(x); ack.drawerLog.push(g); });
+  let n=0; (R.sales||[]).forEach(x=>{ if(!db.sales.some(z=>z.id===x.id)){ saleStockOut(x); db.sales.push(x); n++; } ack.sales.push(x.id); });
+  save(); if(n&&typeof posToast==='function') posToast('وصلت '+n+' فاتورة من '+(dev.name||'جهاز فرعي'));
+  return {ok:true,ack,mv:c.mv};
+}
+window.syncServe=async function(url,body){
+  const c=syCfg(); if(c.role!=='main') return {ok:false,err:'not-main'};
+  let b={}; try{ b=body?JSON.parse(body):{}; }catch(e){}
+  syCheck();
+  if(url==='/ping'||url==='/ver') return {ok:true,mv:c.mv,t:Date.now(),shop:db.settings.company};
+  if(url==='/pull'){ const d={}; SY_MK.forEach(k=>d[k]=db[k]); d.settings=syMasterSettings(); return {ok:true,mv:c.mv,data:d}; }
+  if(url==='/push') return syIngest(b);
+  return {ok:false,err:'unknown'};
+};
+
+/* ---- الجهاز الفرعي ---- */
+async function syFetch(path,body){
+  const c=syCfg(); const base=(/^https?:/.test(c.url)?c.url:'http://'+c.url).replace(/\/+$/,''); const url=base+path;
+  try{
+    if(window.api&&window.api.syncFetch){ const r=await window.api.syncFetch({url,method:body?'POST':'GET',token:c.token,body:body?JSON.stringify(body):undefined,timeout:7000}); return r&&r.ok&&r.status===200?r.json:null; }
+    const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),7000);
+    const r=await fetch(url,{method:body?'POST':'GET',headers:{'x-token':c.token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:ctl.signal}); clearTimeout(t);
+    return r.ok?await r.json():null;
+  }catch(e){ return null; }
+}
+function syPend(){
+  const c=syCfg(), S=c.sent=c.sent||{}; ['sales','shifts','cashmoves','drawerLog','customers'].forEach(k=>S[k]=S[k]||{});
+  return { sales:db.sales.filter(x=>!S.sales[x.id]).slice(0,150), shifts:db.shifts.filter(x=>S.shifts[x.id]!==JSON.stringify(x)), cashmoves:db.cashmoves.filter(x=>!S.cashmoves[x.id]),
+    drawerLog:db.drawerLog.filter(x=>!S.drawerLog[JSON.stringify(x)]), customers:db.customers.filter(x=>!S.customers[x.id]) };
+}
+const syPendN=r=>r.sales.length+r.shifts.length+r.cashmoves.length+r.drawerLog.length+r.customers.length;
+function syBase(){ const c=syCfg(), S=c.sent={sales:{},shifts:{},cashmoves:{},drawerLog:{},customers:{}}; db.sales.forEach(x=>S.sales[x.id]=1); db.shifts.forEach(x=>S.shifts[x.id]=JSON.stringify(x)); db.cashmoves.forEach(x=>S.cashmoves[x.id]=1); db.drawerLog.forEach(x=>S.drawerLog[JSON.stringify(x)]=1); db.customers.forEach(x=>S.customers[x.id]=1); }
+async function syPush(){
+  const rec=syPend(); if(!syPendN(rec)) return true; const c=syCfg(), S=c.sent;
+  const r=await syFetch('/push',{dev:{idx:c.idx,name:c.name},recs:rec}); if(!r||!r.ok) return false;
+  r.ack.sales.forEach(id=>S.sales[id]=1); r.ack.cashmoves.forEach(id=>S.cashmoves[id]=1); r.ack.drawerLog.forEach(g=>S.drawerLog[g]=1); r.ack.customers.forEach(id=>S.customers[id]=1);
+  rec.shifts.forEach(x=>{ if(r.ack.shifts.includes(x.id)) S.shifts[x.id]=JSON.stringify(x); });
+  save(); return true;
+}
+/* تحديث البيانات: المواد والأسعار تتحدث في الفاتورة المفتوحة فقط؛ المعلّقة والمخرجة تبقى كما هي */
+async function syApply(auto){
+  const c=syCfg(); await syPush(); const r=await syFetch('/pull'); if(!r||!r.ok){ if(!auto&&typeof posToast==='function') posToast('تعذّر الاتصال بالجهاز الرئيسي'); return false; }
+  const d=r.data||{}, keepId=cu&&cu.id, wh=cu&&cu.wh;
+  SY_MK.forEach(k=>{ if(Array.isArray(d[k])) db[k]=d[k]; });
+  Object.keys(d.settings||{}).forEach(k=>{ if(!SY_LOCAL.test(k)) db.settings[k]=d.settings[k]; });
+  if(!db.warehouses.length) db.warehouses.push({id:'w1',name:'المستودع الرئيسي',cc:''});
+  db.items.forEach(i=>{ if(!i.stocks){ i.stocks={}; i.stocks[db.warehouses[0].id]=num(i.stock); } });
+  if(keepId){ const u=db.users.find(x=>x.id===keepId); if(u){ cu=u; cu.wh=wh||cu.wh; } }
+  (typeof cart!=='undefined'?cart:[]).forEach(l=>{ if(!l.cl||l.manual||l.retOf||l.vid||l.qty<0) return; const it=itemById(l.itemId); if(!it) return; l.price=curPrice(it); l.lp=num(it.price); l.cost=it.cost; l.vat=itemVat(it); l.fz=false; delete l.np; });
+  c.applied=r.mv; syUpd=0; save(); syUI();
+  try{ if(view==='cashier'&&typeof cartRender==='function') cartRender(); else if(typeof nav==='function'&&view) nav(view); }catch(e){}
+  if(!auto&&typeof posToast==='function') posToast('تم تحديث البيانات من الجهاز الرئيسي');
+  return true;
+}
+async function syTick(){
+  const c=syCfg(); if(c.role!=='client'||syBusy) return; syBusy=true;
+  try{ const v=await syFetch('/ver'); syOn=!!(v&&v.ok);
+    if(syOn){ await syPush(); if(v.mv>(c.applied||0)){ if(!c.applied) await syApply(true); else syUpd=v.mv; } else syUpd=0; }
+    syUI();
+  }finally{ syBusy=false; }
+}
+setInterval(()=>{ try{ syTick(); }catch(e){} },8000);
+
+/* ---- الواجهة: الزر الأصفر وشريط الحالة ---- */
+const syNoNet=()=>typeof navigator!=='undefined'&&navigator.onLine===false;
+const syCardBlocked=()=>syNoNet()&&db.settings.offCard!==false;
+function syUI(){
+  if(!db) return; const c=syCfg(); let b=document.getElementById('syBtn'), s=document.getElementById('syStat');
+  if(!b){ b=document.createElement('button'); b.id='syBtn'; b.onclick=()=>syApply(); b.style.cssText='position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:200;background:#ffd43b;color:#4a3900;border:2px solid #e0a800;border-radius:10px;padding:8px 18px;font-weight:bold;font-size:15px;cursor:pointer;box-shadow:0 2px 8px #0005;display:none'; document.body.appendChild(b); }
+  if(!s){ s=document.createElement('div'); s.id='syStat'; s.style.cssText='position:fixed;bottom:6px;left:6px;z-index:150;font-size:12px;padding:3px 9px;border-radius:12px;color:#fff;display:none;pointer-events:none'; document.body.appendChild(s); }
+  const show=c.role==='client'&&syUpd>0; b.style.display=show?'block':'none'; b.textContent='🟡 تحديث البيانات — هناك تعديل في الجهاز الرئيسي';
+  let msg='', col='';
+  const pend=c.role==='client'?syPendN(syPend()):0;
+  if(syNoNet()){ msg='🔴 بدون إنترنت — الدفع نقداً فقط'; col='#c0392b'; }
+  if(c.role==='client'&&!syOn){ msg=(msg?msg+' · ':'')+'🟠 غير متصل بالجهاز الرئيسي'+(pend?' — '+pend+' بانتظار الإرسال':''); col=col||'#d9730d'; }
+  else if(c.role==='client'&&pend){ msg=(msg?msg+' · ':'')+'⏳ جاري إرسال '+pend; col=col||'#2b6cb0'; }
+  s.style.display=msg?'block':'none'; s.textContent=msg; s.style.background=col||'#444';
+}
+window.addEventListener('online',()=>{ syUI(); try{ syTick(); }catch(e){} });
+window.addEventListener('offline',syUI);
+setInterval(()=>{ try{ if(db) syUI(); }catch(e){} },5000);
+
+/* ---- منع البطاقة بدون إنترنت (نقدي فقط) ---- */
+(function(){
+  const warn=()=>{ posToast('بدون إنترنت — الدفع نقداً فقط'); };
+  const q=payQuick; payQuick=function(m){ if(m==='بطاقة'&&syCardBlocked()) return warn(); if(m==='بطاقة'&&pinNeedConfirm()) return pinAsk(r2(calc(cart,curDisc()).total),()=>q(m)); return q(m); };
+  const pm=payMeth; payMeth=function(m){ if(m==='card'&&syCardBlocked()) return warn(); return pm.apply(this,arguments); };
+  const pc=payCard; payCard=function(){ if(syCardBlocked()) return warn(); return pc.apply(this,arguments); };
+  const pf=payFin; payFin=function(){ const K=payCalc(); if(K.done&&K.cardA>0.004){ if(syCardBlocked()) return warn(); if(pinNeedConfirm()&&!window._pinOk) return pinAsk(K.cardA,()=>{ window._pinOk=true; try{ pf.apply(this,arguments); } finally{ window._pinOk=false; } }); } return pf.apply(this,arguments); };
+})();
+
+/* ---- جهاز البطاقة (PIN): إرسال المبلغ وانتظار التأكيد. الاتصال الفعلي بـ Worldline غير مفعّل (يحتاج الجهاز ووثائقه) ---- */
+const pinNeedConfirm=()=>(db.settings.pin||'manual')==='confirm';
+function pinAsk(amt,ok){
+  modal('جهاز البطاقة',`<div style="text-align:center;padding:10px"><div style="font-size:15px;color:#666">المبلغ المطلوب على الجهاز</div><div style="font-size:42px;font-weight:bold;margin:8px 0">${fmt(amt)} ${cur()}</div><div class="muted">اطلب من الزبون الدفع على جهاز البطاقة، ثم اضغط النتيجة.</div></div>`,
+    [{t:'✔ تمّت الموافقة',big:1,fn:()=>{ setTimeout(()=>ok(),30); }},{t:'✖ رُفضت / إلغاء'}]);
+}
+
+/* ---- نافذة الإعدادات ---- */
+async function syDlg(){
+  const c=syCfg(); let ips=[]; try{ if(window.api&&api.syncIps) ips=await api.syncIps(); }catch(e){}
+  const devs=Object.entries(c.devs||{}).map(([i,d])=>`<tr><td>${i}</td><td>${esc(d.name||'')}</td><td>${esc(d.last||'')}</td></tr>`).join('');
+  modal('🔗 الأجهزة والمزامنة',`
+    <label class="f"><span>دور هذا الجهاز</span><select id="sy_r"><option value="" ${!c.role?'selected':''}>مستقل (جهاز واحد)</option><option value="main" ${c.role==='main'?'selected':''}>رئيسي (فيه كل البيانات)</option><option value="client" ${c.role==='client'?'selected':''}>فرعي (يسحب من الرئيسي)</option></select></label>
+    <div id="sy_m" style="display:${c.role==='main'?'block':'none'}"><div class="bar"><label class="f"><span>المنفذ</span><input id="sy_p" type="number" value="${c.port||8765}" style="width:90px"></label><label class="f"><span>رمز الاقتران</span><input id="sy_t1" value="${esc(c.token||String(Math.floor(100000+Math.random()*900000)))}" style="width:120px"></label></div>
+      <div class="muted">عنوان هذا الجهاز لإدخاله في الأجهزة الفرعية: <b dir="ltr">${ips.length?ips.map(x=>esc(x+':'+(c.port||8765))).join(' &nbsp; '):'(يظهر داخل البرنامج المثبّت)'}</b></div>
+      ${devs?`<table style="margin-top:6px"><tr><th>رقم</th><th>الجهاز</th><th>آخر اتصال</th></tr>${devs}</table>`:''}</div>
+    <div id="sy_c" style="display:${c.role==='client'?'block':'none'}"><div class="bar"><label class="f"><span>عنوان الرئيسي (مثال 192.168.1.10:8765)</span><input id="sy_u" value="${esc(c.url||'')}" dir="ltr"></label><label class="f"><span>الرمز</span><input id="sy_t2" value="${esc(c.token||'')}" style="width:110px"></label></div>
+      <div class="bar"><label class="f"><span>رقم هذا الجهاز (1–9)</span><input id="sy_i" type="number" min="1" max="9" value="${c.idx||1}" style="width:80px"></label><label class="f"><span>اسم الجهاز</span><input id="sy_n" value="${esc(c.name||'')}" placeholder="مثال: كاشير 2"></label><button onclick="syTest()">اختبار الاتصال</button></div>
+      <div class="muted">⚠ الجهاز الفرعي يأخذ المواد والأسعار والعملاء من الرئيسي. عدّل المواد من الرئيسي فقط. أرقام فواتير هذا الجهاز تبدأ برقمه (مثال الجهاز 2 ← S200001).</div></div>
+    <hr><label class="f"><span>جهاز البطاقة (PIN)</span><select id="sy_pin"><option value="manual" ${(db.settings.pin||'manual')==='manual'?'selected':''}>يدوي (تسجيل «بطاقة» فقط)</option><option value="confirm" ${db.settings.pin==='confirm'?'selected':''}>شاشة «بانتظار الجهاز» ثم تأكيد الموافقة</option></select></label>
+    <label style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="sy_oc" style="width:auto" ${db.settings.offCard!==false?'checked':''}> عند انقطاع الإنترنت: منع الدفع بالبطاقة (نقداً فقط)</label>`,
+    [{t:'حفظ',big:1,fn:()=>{ return sySave(); }},{t:'إغلاق'}]);
+  setTimeout(()=>{ const r=document.getElementById('sy_r'); if(r) r.onchange=()=>{ document.getElementById('sy_m').style.display=r.value==='main'?'block':'none'; document.getElementById('sy_c').style.display=r.value==='client'?'block':'none'; }; },30);
+}
+async function syTest(){ const c=syCfg(); const old=[c.url,c.token]; c.url=val('sy_u').trim(); c.token=val('sy_t2').trim(); const v=await syFetch('/ver'); c.url=old[0]; c.token=old[1]; alert(v&&v.ok?'✔ الاتصال ناجح — '+(v.shop||''):'✖ تعذّر الاتصال. تحقق من العنوان والرمز وأن الرئيسي يعمل (وأن جدار الحماية سمح بالمنفذ).'); }
+function sySave(){
+  const c=syCfg(), role=val('sy_r'); db.settings.pin=val('sy_pin'); db.settings.offCard=document.getElementById('sy_oc').checked;
+  if(role==='main'){ c.token=val('sy_t1').trim()||String(Math.floor(100000+Math.random()*900000)); c.port=num(val('sy_p'))||8765; c.role='main'; syDirty=true; syCheck(); if(window.api&&api.syncStart) api.syncStart({port:c.port,token:c.token}); }
+  else if(role==='client'){
+    const u=val('sy_u').trim(), t=val('sy_t2').trim(); if(!u||!t){ alert('اكتب عنوان الرئيسي والرمز'); return false; }
+    if(c.role!=='client'&&!confirm('سيتم استبدال المواد والعملاء والأسعار في هذا الجهاز ببيانات الجهاز الرئيسي. متابعة؟')) return false;
+    const was=c.role; c.url=u; c.token=t; c.idx=Math.min(9,Math.max(1,num(val('sy_i'))||1)); c.name=val('sy_n').trim()||('جهاز '+c.idx); c.role='client';
+    if(was!=='client'){ syBase(); c.applied=0; } db.settings.nextSale=Math.max(num(db.settings.nextSale),c.idx*100000+1);
+    if(window.api&&api.syncStop) api.syncStop(); setTimeout(()=>syTick(),300);
+  } else { c.role=''; if(window.api&&api.syncStop) api.syncStop(); syUpd=0; }
+  save(); syUI(); posToast('تم حفظ إعدادات الأجهزة');
+}
+/* الجهاز الفرعي لا يعدّل المواد (التعديل يُفقد عند التحديث) */
+(function(){ const f=itemForm; itemForm=function(){ if(syCfg().role==='client'){ posToast('هذا جهاز فرعي — عدّل المواد من الجهاز الرئيسي'); return; } return f.apply(this,arguments); }; })();
+/* بعد كل فاتورة: إرسال فوري إذا كان الاتصال متاحاً */
+(function(){ const f=payFinish; payFinish=function(){ const r=f.apply(this,arguments); setTimeout(()=>{ try{ syTick(); }catch(e){} },400); return r; }; })();
+window.addEventListener('load',()=>setTimeout(()=>{ try{ const c=syCfg(); if(c.role==='main'&&window.api&&api.syncStart) api.syncStart({port:c.port,token:c.token}); if(c.role==='client') syTick(); syUI(); }catch(e){} },2000));
+
+/* ===== موافقة المدير للعمليات الحساسة (مطفأة افتراضياً — يفعّلها المدير من الإعدادات) ===== */
+const MGR_OPS={del:'حذف سطر من الفاتورة',clear:'إلغاء الفاتورة كلها',disc:'الخصومات',price:'تغيير سعر سطر يدوياً',ret:'المرتجعات',drawer:'فتح الدرج بدون بيع',heldDel:'حذف فاتورة معلّقة'};
+const mgrCfg=()=>{ const s=db.settings; if(!s.mgrApp) s.mgrApp={on:false,ops:{del:true,clear:true,disc:true,price:true,ret:true,drawer:true,heldDel:true}}; return s.mgrApp; };
+async function mgrVerify(id,pw){
+  id=String(id||'').trim().toLowerCase(); const a=db.account;
+  if(a&&id===String(a.email||'').toLowerCase()) return (await hashPass(pw,a.salt))===a.hash?{name:a.company.name}:null;
+  const x=db.users.find(u=>String(u.username||'').toLowerCase()===id&&u.role==='manager'); if(x&&x.salt&&(await hashPass(pw,x.salt))===x.hash) return {name:x.name};
+  return null;
+}
+function mgrGuard(op,label,fn){
+  const c=mgrCfg(); if(!c.on||!c.ops[op]||(cu&&cu.role==='manager')) return fn();
+  modal('🔐 موافقة المدير — '+(label||MGR_OPS[op]),`<p class="muted">هذه العملية تحتاج موافقة المدير. أدخل بيانات المدير:</p><label class="f"><span>البريد / اسم المستخدم</span><input id="mg_u" dir="ltr" autocomplete="off"></label><label class="f"><span>كلمة السر</span><input id="mg_p" type="password"></label>`,
+    [{t:'موافقة',big:1,fn:()=>{ const u=val('mg_u'), p=val('mg_p'); (async()=>{ const r=await mgrVerify(u,p); if(!r){ alert('بيانات المدير غير صحيحة'); return; } (db.mgrLog=db.mgrLog||[]).push({t:nowStr(),op:MGR_OPS[op]||op,by:cu?cu.name:'',ok:r.name}); save(); closeModal(); fn(); })(); return false; }},{t:'إلغاء'}]);
+  setTimeout(()=>{ const e=document.getElementById('mg_u'); if(e) e.focus(); },60);
+}
+(function(){
+  const g=(name,op,label)=>{ const f=window[name]; if(typeof f!=='function') return; window[name]=function(){ const a=arguments, self=this; return mgrGuard(op,label,()=>f.apply(self,a)); }; };
+  cartDel=(f=>function(){ const a=arguments,s=this; return mgrGuard('del','حذف سطر',()=>f.apply(s,a)); })(cartDel);
+  cancelAll=(f=>function(){ const a=arguments,s=this; return mgrGuard('clear','إلغاء الفاتورة كلها',()=>f.apply(s,a)); })(cancelAll);
+  opDisc=(f=>function(){ const a=arguments,s=this; return mgrGuard('disc','خصم على سطر',()=>xfDiscRun(f,a,s)); })(opDisc);
+  opTotDisc=(f=>function(){ const a=arguments,s=this; return mgrGuard('disc','خصم على الفاتورة',()=>xfDiscRun(f,a,s)); })(opTotDisc);
+  opPrice=(f=>function(){ const a=arguments,s=this; return mgrGuard('price','تغيير السعر',()=>f.apply(s,a)); })(opPrice);
+  lineReturn=(f=>function(){ const a=arguments,s=this; return mgrGuard('ret','مرتجع',()=>f.apply(s,a)); })(lineReturn);
+  returnFrom=(f=>function(){ const a=arguments,s=this; return mgrGuard('ret','مرتجع فاتورة',()=>f.apply(s,a)); })(returnFrom);
+  drawerOpen=(f=>function(){ const a=arguments,s=this; return mgrGuard('drawer','فتح الدرج',()=>f.apply(s,a)); })(drawerOpen);
+  delHeld=(f=>function(){ const a=arguments,s=this; return mgrGuard('heldDel','حذف فاتورة معلّقة',()=>f.apply(s,a)); })(delHeld);
+})();
+function mgrDlg(){
+  if(!(cu&&cu.role==='manager')) return alert('هذه الإعدادات للمدير فقط');
+  const c=mgrCfg(), log=(db.mgrLog||[]).slice(-15).reverse();
+  modal('🔐 موافقة المدير للعمليات الحساسة',`<label style="display:flex;gap:8px;align-items:center;font-size:17px"><input type="checkbox" id="mg_on" style="width:auto" ${c.on?'checked':''}> تشغيل موافقة المدير</label>
+    <div class="muted" style="margin:6px 0">عند التشغيل: الكاشير غير المدير يحتاج إدخال بيانات المدير قبل العمليات المحدّدة. المدير نفسه لا يُسأل.</div>
+    ${Object.entries(MGR_OPS).map(([k,t])=>`<label style="display:flex;gap:8px;align-items:center;margin:3px 0"><input type="checkbox" class="mg_o" data-k="${k}" style="width:auto" ${c.ops[k]?'checked':''}> ${t}</label>`).join('')}
+    ${log.length?`<hr><b>آخر الموافقات</b><table>${log.map(l=>`<tr><td>${esc(l.t)}</td><td>${esc(l.op)}</td><td>${esc(l.by)}</td><td>${esc(l.ok)}</td></tr>`).join('')}</table>`:''}`,
+    [{t:'حفظ',big:1,fn:()=>{ c.on=document.getElementById('mg_on').checked; document.querySelectorAll('.mg_o').forEach(e=>c.ops[e.dataset.k]=e.checked); save(); posToast(c.on?'موافقة المدير: مفعّلة':'موافقة المدير: متوقفة'); }},{t:'إغلاق'}]);
+}
+
+/* ===== ميزات إضافية (كلها مقفولة افتراضياً — يفعّلها المدير من ☰ ← ⚙ ميزات إضافية) ===== */
+const xfCfg=()=>{ const s=db.settings; if(!s.xf) s.xf={expiry:{on:false,days:7},maxDisc:{on:false,pct:10},packs:{on:false},qr:{on:false,label:'Wero / iDEAL',img:''}}; const x=s.xf; x.expiry=x.expiry||{on:false,days:7}; x.maxDisc=x.maxDisc||{on:false,pct:10}; x.packs=x.packs||{on:false}; x.qr=x.qr||{on:false,label:'Wero / iDEAL',img:''}; return x; };
+/* 1) خصم أقصى لغير المدير: يُتراجع عن الخصم إذا تجاوز النسبة */
+function xfDiscRun(f,a,self){
+  const c=xfCfg().maxDisc; if(!c.on||(cu&&cu.role==='manager')) return f.apply(self,a);
+  const snap=JSON.stringify([cart.map(l=>[l.dpct,l.damt]),cDiscount,cDiscPct]); const r=f.apply(self,a);
+  const mx=num(c.pct), sub=cart.reduce((t,l)=>t+r2(l.qty*l.price),0); let bad=false;
+  cart.forEach(l=>{ const b=r2(l.qty*l.price)||1; const p=l.dpct?l.dpct:(l.damt?l.damt/b*100:0); if(p>mx+0.0001) bad=true; });
+  const tp=cDiscPct?cDiscPct:(cDiscount&&sub?cDiscount/sub*100:0); if(tp>mx+0.0001) bad=true;
+  if(bad){ const o=JSON.parse(snap); cart.forEach((l,i)=>{ l.dpct=o[0][i]?o[0][i][0]:undefined; l.damt=o[0][i]?o[0][i][1]:undefined; }); cDiscount=o[1]; cDiscPct=o[2]; cartRender(); posToast('الخصم أعلى من الحد الأقصى ('+mx+'%) — يحتاج المدير'); }
+  return r;
+}
+/* 2) تنبيه المنتجات القريبة من الانتهاء عند البيع (غير المنتهية فقط؛ المنتهية لها تنبيه سابق) */
+(function(){ const f=cashierAdd; cashierAdd=function(it,qty){
+  try{ const c=xfCfg().expiry; if(c.on&&it&&it.trackExpiry){ const bs=(it.batches||[]).filter(b=>b.wh===cu.wh&&b.qty>0&&b.exp).sort((a,b)=>a.exp<b.exp?-1:1);
+    if(bs.length&&bs[0].exp>=today()){ const d=Math.round((new Date(bs[0].exp)-new Date(today()))/864e5); if(d<=num(c.days)&&!confirm('تنبيه: '+it.name+' تنتهي صلاحيتها بعد '+d+' يوم ('+bs[0].exp+'). متابعة البيع؟')) return; } } }catch(e){}
+  return f.apply(this,arguments); }; })();
+/* 3) عبوات/كراتين بباركود خاص وسعر خاص: مسح باركود العبوة يضيف عدد الوحدات بسعر العبوة */
+(function(){ const f=cashierEnter; cashierEnter=function(raw){
+  const c=xfCfg().packs; const q=String(raw||'').trim();
+  if(c.on&&q){ for(const it of db.items){ const pk=(it.packs||[]).find(p=>p.bc&&p.bc===q); if(pk){ cashierAdd(it,1); const l=cart[cart.length-1]; if(l&&l.itemId===it.id){ l.qty=num(pk.qty); l.price=r2(num(pk.price)/num(pk.qty)); l.fz=true; l.name=(l.name||it.name)+' ['+pk.qty+'×]'; cartRender(); } return; } } }
+  return f.apply(this,arguments); }; })();
+function xfPackDlg(){
+  const rows=db.items.filter(i=>(i.packs||[]).length).map(i=>(i.packs||[]).map((p,k)=>`<tr><td dir="auto">${esc(i.name)}</td><td dir="ltr">${esc(p.bc)}</td><td class="n">${p.qty}</td><td class="n">${fmt(p.price)}</td><td><button onclick="xfPackDel('${i.id}',${k})">✕</button></td></tr>`).join('')).join('');
+  modal('📦 عبوات / كراتين',`<div class="muted">لكل مادة: باركود العبوة + عدد الوحدات + سعر العبوة. مسح الباركود يضيف الوحدات بسعر العبوة ÷ العدد.</div>
+    <div class="bar"><label class="f"><span>المادة (باركود أو اسم)</span><input id="pk_i"></label><label class="f"><span>باركود العبوة</span><input id="pk_b" dir="ltr"></label><label class="f"><span>العدد</span><input id="pk_q" type="number" style="width:70px"></label><label class="f"><span>سعر العبوة</span><input id="pk_p" type="number" step="0.01" style="width:90px"></label></div>
+    <table><tr><th>المادة</th><th>باركود</th><th>العدد</th><th>سعر العبوة</th><th></th></tr>${rows||''}</table>`,
+    [{t:'إضافة',big:1,fn:()=>{ const q=val('pk_i').trim(), it=findItem(q)||searchItems(q)[0], bc=val('pk_b').trim(), n=num(val('pk_q')), pr=num(val('pk_p')); if(!it||!bc||!(n>0)||!(pr>=0)){ alert('أكمل البيانات'); return false; } (it.packs=it.packs||[]).push({bc,qty:n,price:pr}); save(); setTimeout(xfPackDlg,30); }},{t:'إغلاق'}]);
+}
+function xfPackDel(id,k){ const it=itemById(id); if(it&&it.packs){ it.packs.splice(k,1); save(); closeModal(); xfPackDlg(); } }
+/* 4) دفع بـ QR (Wero / iDEAL / Tikkie / بنك): صورة QR الخاصة بك تظهر على شاشة الزبون أثناء الدفع */
+(function(){ const o=custUpdate; custUpdate=function(){ o.apply(this,arguments); try{
+  const c=xfCfg().qr; if(!_cw||_cw.closed) return; const d=_cw.document; let e=d.getElementById('xqr'); const show=c.on&&c.img&&window.payLive&&!window.payLive.done;
+  if(!show){ if(e) e.remove(); return; }
+  if(!e){ e=d.createElement('div'); e.id='xqr'; e.style.cssText='position:fixed;right:18px;bottom:18px;background:#fff;color:#222;border-radius:12px;padding:10px;text-align:center;font-family:sans-serif;box-shadow:0 2px 12px #0006;z-index:50'; d.body.appendChild(e); }
+  e.innerHTML=`<div style="font-weight:bold;margin-bottom:6px">Scan om te betalen</div><img src="${c.img}" style="width:170px;height:170px;object-fit:contain"><div style="font-size:13px;margin-top:4px">${esc(c.label||'')}</div>`;
+ }catch(e){} }; })();
+function xfDlg(){
+  if(!(cu&&cu.role==='manager')) return alert('هذه الإعدادات للمدير فقط');
+  const x=xfCfg();
+  modal('⚙ ميزات إضافية (مقفولة افتراضياً)',`
+   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xf_e" style="width:auto" ${x.expiry.on?'checked':''}> تنبيه عند بيع مادة قريبة الانتهاء، خلال <input id="xf_ed" type="number" value="${x.expiry.days}" style="width:60px"> يوم</label>
+   <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="xf_m" style="width:auto" ${x.maxDisc.on?'checked':''}> حد أقصى للخصم لغير المدير: <input id="xf_mp" type="number" value="${x.maxDisc.pct}" style="width:60px">%</label>
+   <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="xf_p" style="width:auto" ${x.packs.on?'checked':''}> أسعار العبوات/الكراتين بباركود خاص &nbsp;<button onclick="xfPackDlg()">إدارة العبوات</button></label>
+   <hr><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xf_q" style="width:auto" ${x.qr.on?'checked':''}> QR دفع (Wero / iDEAL / Tikkie) على شاشة الزبون</label>
+   <div class="bar" style="margin-top:6px"><label class="f"><span>اسم الخدمة</span><input id="xf_ql" value="${esc(x.qr.label||'')}"></label><label class="f"><span>صورة QR الخاصة بك</span><input type="file" id="xf_qf" accept="image/*"></label>${x.qr.img?`<img src="${x.qr.img}" style="height:70px">`:''}</div>
+   <div class="muted">يظهر الـQR أثناء شاشة الدفع. هذا QR ثابت (بدون مبلغ تلقائي)، والزبون يكتب المبلغ المعروض على الشاشة. الـQR الديناميكي بالمبلغ يحتاج مزوّد دفع (Mollie/Adyen).</div>`,
+   [{t:'حفظ',big:1,fn:async()=>{ x.expiry={on:document.getElementById('xf_e').checked,days:num(val('xf_ed'))||7}; x.maxDisc={on:document.getElementById('xf_m').checked,pct:num(val('xf_mp'))||10}; x.packs.on=document.getElementById('xf_p').checked;
+     x.qr.on=document.getElementById('xf_q').checked; x.qr.label=val('xf_ql'); const f=document.getElementById('xf_qf').files[0]; if(f) x.qr.img=await denImgFile(f); save(); posToast('تم حفظ الميزات الإضافية'); }},{t:'إغلاق'}]);
+}
+
+/* ===== Statiegeld (وديعة العبوات): سطر منفصل بدون ضريبة تحت كل مادة، يتبع كميتها تلقائياً ===== */
+function depSync(){
+  if(typeof cart==='undefined'||!Array.isArray(cart)) return;
+  const cur0=cart[sel]; const base=cart.filter(l=>!l.dep); const out=[];
+  base.forEach(l=>{ out.push(l); const it=l.itemId&&!l.weighed&&!l.dep?itemById(l.itemId):null; if(it&&num(it.deposit)>0&&l.qty){ const d=num(it.deposit); out.push({dep:true,depFor:l.itemId,name:'Statiegeld — '+(l.name||it.name),qty:l.qty,price:d,cost:d,vat:0,manual:true,noOffer:true,cl:false}); } });
+  const had=cart.some(l=>l.dep); if(!had&&out.length===cart.length) return;
+  cart=out; sel=cur0&&!cur0.dep?cart.indexOf(cur0):Math.min(sel,cart.length-1);
+}
+(function(){ const o=cartRender; cartRender=function(){ try{ if(!doneSale) depSync(); }catch(e){} return o.apply(this,arguments); }; })();
+(function(){ const o=payStart; payStart=function(){ try{ depSync(); }catch(e){} return o.apply(this,arguments); }; })();
+(function(){ const o=payQuick; payQuick=function(){ try{ depSync(); }catch(e){} return o.apply(this,arguments); }; })();
