@@ -1897,16 +1897,18 @@ function xfDlg(){
    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xf_e" style="width:auto" ${x.expiry.on?'checked':''}> تنبيه عند بيع مادة قريبة الانتهاء، خلال <input id="xf_ed" type="number" value="${x.expiry.days}" style="width:60px"> يوم</label>
    <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="xf_m" style="width:auto" ${x.maxDisc.on?'checked':''}> حد أقصى للخصم لغير المدير: <input id="xf_mp" type="number" value="${x.maxDisc.pct}" style="width:60px">%</label>
    <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="xf_p" style="width:auto" ${x.packs.on?'checked':''}> أسعار العبوات/الكراتين بباركود خاص &nbsp;<button onclick="xfPackDlg()">إدارة العبوات</button></label>
+   <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="xf_dp" style="width:auto" ${db.settings.depOn?'checked':''}> تفعيل وديعة العبوات (Statiegeld) — مخفية افتراضياً بالدول العربية</label>
    <hr><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xf_q" style="width:auto" ${x.qr.on?'checked':''}> QR دفع (Wero / iDEAL / Tikkie) على شاشة الزبون</label>
    <div class="bar" style="margin-top:6px"><label class="f"><span>اسم الخدمة</span><input id="xf_ql" value="${esc(x.qr.label||'')}"></label><label class="f"><span>صورة QR الخاصة بك</span><input type="file" id="xf_qf" accept="image/*"></label>${x.qr.img?`<img src="${x.qr.img}" style="height:70px">`:''}</div>
    <div class="muted">يظهر الـQR أثناء شاشة الدفع. هذا QR ثابت (بدون مبلغ تلقائي)، والزبون يكتب المبلغ المعروض على الشاشة. الـQR الديناميكي بالمبلغ يحتاج مزوّد دفع (Mollie/Adyen).</div>`,
-   [{t:'حفظ',big:1,fn:async()=>{ x.expiry={on:document.getElementById('xf_e').checked,days:num(val('xf_ed'))||7}; x.maxDisc={on:document.getElementById('xf_m').checked,pct:num(val('xf_mp'))||10}; x.packs.on=document.getElementById('xf_p').checked;
+   [{t:'حفظ',big:1,fn:async()=>{ x.expiry={on:document.getElementById('xf_e').checked,days:num(val('xf_ed'))||7}; x.maxDisc={on:document.getElementById('xf_m').checked,pct:num(val('xf_mp'))||10}; x.packs.on=document.getElementById('xf_p').checked; db.settings.depOn=document.getElementById('xf_dp').checked;
      x.qr.on=document.getElementById('xf_q').checked; x.qr.label=val('xf_ql'); const f=document.getElementById('xf_qf').files[0]; if(f) x.qr.img=await denImgFile(f); save(); posToast('تم حفظ الميزات الإضافية'); }},{t:'إغلاق'}]);
 }
 
 /* ===== Statiegeld (وديعة العبوات): سطر منفصل بدون ضريبة تحت كل مادة، يتبع كميتها تلقائياً ===== */
 function depSync(){
   if(typeof cart==='undefined'||!Array.isArray(cart)) return;
+  if(!depOn()){ if(cart.some(l=>l.dep)) cart=cart.filter(l=>!l.dep); return; }
   const cur0=cart[sel]; const base=cart.filter(l=>!l.dep); const out=[];
   base.forEach(l=>{ out.push(l); const it=l.itemId&&!l.weighed&&!l.dep?itemById(l.itemId):null; if(it&&num(it.deposit)>0&&l.qty){ const d=num(it.deposit); out.push({dep:true,depFor:l.itemId,name:depName()+' — '+(l.name||it.name),qty:l.qty,price:d,cost:d,vat:0,manual:true,noOffer:true,cl:false}); } });
   const had=cart.some(l=>l.dep); if(!had&&out.length===cart.length) return;
@@ -1939,3 +1941,5 @@ const DEP_NAMES=[[/germany|deutschland|alman|ألماني|austria|österreich|os
  [/syria|سوريا|سورية|egypt|مصر|jordan|الأردن|lebanon|لبنان|iraq|العراق|saudi|السعود|emirates|الإمارات|kuwait|الكويت|qatar|قطر|morocco|المغرب|algeria|الجزائر|tunisia|تونس|libya|ليبيا/i,'وديعة العبوة'],
  [/netherlands|nederland|holland|هولندا|belgium|belgië|belgie|بلجيكا/i,'Statiegeld']];
 function depName(){ const c=String((db&&db.settings&&db.settings.country)||'').trim(); if(!c) return 'Statiegeld'; const r=DEP_NAMES.find(x=>x[0].test(c)); return r?r[1]:'Deposit'; }
+
+function depOn(){ const c=String((db&&db.settings&&db.settings.country)||'').trim(); const ar=/syria|سوريا|سورية|egypt|مصر|jordan|الأردن|lebanon|لبنان|iraq|العراق|saudi|السعود|emirates|الإمارات|kuwait|الكويت|qatar|قطر|morocco|المغرب|algeria|الجزائر|tunisia|تونس|libya|ليبيا|yemen|اليمن|oman|عمان|bahrain|البحرين|sudan|السودان|palestin|فلسطين/i.test(c); return ar?db.settings.depOn===true:true; }

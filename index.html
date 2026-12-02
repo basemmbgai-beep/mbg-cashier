@@ -1209,7 +1209,7 @@ function itemForm(id,prefillBarcode,after){
    <div class="box"><h3>الأسعار والضريبة</h3><div class="bar"><label class="f grow"><span>سعر الشراء (بدون ضريبة)</span><input id="f_co" value="${it.cost}" oninput="itemFormCalc()"></label>
    <label class="f grow"><span>الضريبة (BTW)</span><select id="f_vt" onchange="itemFormCalc()"><option value="" ${vv===''?'selected':''}>افتراضي (${num(db.settings.vatRate)}%)</option>${vatList.map(v=>`<option value="${v}" ${vv!==''&&num(vv)===v?'selected':''}>${v}%</option>`).join('')}</select></label>
    <label class="f grow"><span>سعر البيع (${db.settings.vatMode==='excl'?'بدون':'شامل'} الضريبة${it.weighed?' — للكيلو':''})</span><input id="f_pr" value="${it.price}" oninput="itemFormCalc()"></label>
-   <label class="f grow"><span>${depName()} (وديعة العبوة لكل وحدة — تُضاف للبيع، بدون ضريبة)</span><input id="f_dp" value="${it.deposit||''}" placeholder="0.00"><div class="bar" style="margin-top:4px"><button type="button" class="btn" onclick="$('#f_dp').value='0.15'">0.15 ${cur()}</button><button type="button" class="btn" onclick="$('#f_dp').value='0.25'">0.25 ${cur()}</button><button type="button" class="btn" onclick="$('#f_dp').value=''">✕</button></div></label></div>
+   <label class="f grow" ${depOn()?'':'style="display:none"'}><span>${depName()} (وديعة العبوة لكل وحدة — تُضاف للبيع، بدون ضريبة)</span><input id="f_dp" value="${it.deposit||''}" placeholder="0.00"><div class="bar" style="margin-top:4px"><button type="button" class="btn" onclick="$('#f_dp').value='0.15'">0.15 ${cur()}</button><button type="button" class="btn" onclick="$('#f_dp').value='0.25'">0.25 ${cur()}</button><button type="button" class="btn" onclick="$('#f_dp').value=''">✕</button></div></label></div>
    <div class="bar"><label class="f grow"><span>سعر العرض (فارغ = بدون)</span><input id="f_of" value="${it.offerPrice??''}" oninput="itemFormCalc()"></label><label class="f grow"><span>العرض من</span><input type="date" id="f_ofr" value="${esc(it.offerFrom||'')}"></label><label class="f grow"><span>العرض حتى</span><input type="date" id="f_oto" value="${esc(it.offerTo||'')}"></label></div>
    <label class="f"><span>عروض الكمية — مثال: 2=3.5 ; 3=5 (٢ بـ 3.5 و٣ بـ 5)</span><input id="f_bu" value="${esc(bundlesTxt(it))}"></label>
    <div class="muted" id="f_calc"></div></div>
@@ -1223,7 +1223,7 @@ function itemForm(id,prefillBarcode,after){
    <div class="bar"><label class="f grow"><span>الوزن/الحجم (رقم)</span><input id="f_wn" dir="ltr" value="${esc(it.weightNum||'')}"></label><label class="f grow"><span>وحدة الوزن/الحجم</span><select id="f_wu" dir="ltr"><option value=""></option>${WUNITS.map(u=>`<option value="${u[0]}" ${wuNorm(it.weightUnit)===u[0]?'selected':''}>${u[1]}</option>`).join('')}</select></label><label class="f grow"><span>المورد</span><input id="f_sup" value="${esc(it.supplier||'')}"></label></div>
    <input id="f_bcs" type="hidden" value="${esc((it.barcodes||[]).join(', '))}"><div class="box" id="vr_box"></div>
    <div class="bar"><label class="f grow"><span>الوصف — عربي</span><input id="f_dar" value="${esc((it.desc||{}).ar||'')}"></label><label class="f grow"><span>الوصف — هولندي</span><input id="f_dnl" value="${esc((it.desc||{}).nl||'')}"></label></div></details>
-   <div class="bar"><label class="f grow"><span>لون الزر في الكاشير</span>${palSel('f_qc',it.qcolor)}</label><label class="f grow"><span><input type="checkbox" id="f_qk" style="width:auto" ${it.quick?'checked':''}> إظهار في الشاشة الرئيسية</span></label><label class="f grow"><span><input type="checkbox" id="f_aq" style="width:auto" ${it.askQty?'checked':''}> يسأل عن العدد عند الضغط (مثل ${depName()} يدوي)</span></label></div>`,
+   <div class="bar"><label class="f grow"><span>لون الزر في الكاشير</span>${palSel('f_qc',it.qcolor)}</label><label class="f grow"><span><input type="checkbox" id="f_qk" style="width:auto" ${it.quick?'checked':''}> إظهار في الشاشة الرئيسية</span></label><label class="f grow" ${depOn()?'':'style="display:none"'}><span><input type="checkbox" id="f_aq" style="width:auto" ${it.askQty?'checked':''}> يسأل عن العدد عند الضغط (مثل ${depName()} يدوي)</span></label></div>`,
    [{t:'حفظ',big:1,fn:()=>{
       const bc=val('f_bc').trim(), nm=val('f_nm').trim(), plu=val('f_pl').trim();
       if(!nm) { alert('اكتب اسم المادة'); return false; }
@@ -1243,7 +1243,7 @@ function itemForm(id,prefillBarcode,after){
 
 /* ============ فواتير الشراء (إدخال) ============ */
 let pcart=[], pHeader={supplierId:'',date:'',ref:'',paid:''};
-const pDep=()=>r2(pcart.reduce((a,l)=>a+l.qty*num((itemById(l.itemId)||{}).deposit),0));
+const pDep=()=>!depOn()?0:r2(pcart.reduce((a,l)=>a+l.qty*num((itemById(l.itemId)||{}).deposit),0));
 function pTotal(){return r2(pcart.reduce((a,l)=>a+l.qty*l.cost,0)+pDep())}
 function vPurchases(){
   if(!pHeader.date) pHeader.date=today();
