@@ -107,7 +107,7 @@ label.f input,label.f select{width:100%}
 .pt.fold span,.pt.back span{background:transparent;color:inherit;text-align:center;align-self:center}
 .pfn{height:230px;display:grid;grid-template-columns:1.2fr 1.1fr .9fr;gap:4px;padding:4px;background:#bbb;direction:rtl}
 .pfl{display:grid;grid-template-columns:1fr 1fr;gap:3px;align-content:start}.pfl .w2{grid-column:span 2}
-.pwait{display:flex;flex-direction:column;gap:3px}.pwl{flex:1;overflow:auto;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:min-content;gap:3px}
+.pwait{display:flex;flex-direction:column;gap:3px}.pwl{flex:1;overflow:auto;display:flex;flex-direction:column;gap:3px}.hbtn{height:100%;min-height:60px;font-size:16px}.hbn{background:#e8321a;color:#fff;border-radius:12px;padding:1px 9px;margin-inline-start:6px}
 .pt.hb{min-height:66px;line-height:1.25;align-items:center;background:#fff;padding:2px 6px;justify-content:space-between}.pt.hb span{background:transparent;color:#000;text-align:right}.pt.hb u{text-decoration:none;color:#900;padding:4px}
 .pbig{display:flex;flex-direction:column;gap:4px}.pbig button{flex:1;font-size:22px;font-weight:bold}
 .pos .dis,.dis{opacity:.35;pointer-events:none}
@@ -830,10 +830,13 @@ async function scaleLoop(){
   }catch(e){} scalePort=null; scaleW=0; updScale();
 }
 /* ===== الفواتير المعلّقة (Wachtbon) ===== */
+function heldCard(h,i){ const c=db.customers.find(x=>x.id===h.cust), tot=fmt(r2(h.cart.reduce((a,l)=>a+lineTotal(l),0)-num(h.discount))), t=String(h.time||'').replace(/^(\d{4})-(\d\d)-(\d\d)/,'$3/$2/$1'), n=h.cart.filter(l=>!l.dep).length;
+  return `<div class="hcard" onclick="closeModal();resumeHeld(${i})"><div class="hc1"><b>Bon ${i+1}</b><u onclick="event.stopPropagation();delHeld(${i});setTimeout(heldDlg,0)">✕</u></div><div class="hcn" dir="auto">${esc(c?c.name:(h.name||'—'))}</div>${c&&h.name?`<div class="hcs" dir="auto">${esc(h.name)}</div>`:''}<div class="hct">${tot}${cur()}</div><div class="hcs">🕒 ${esc(t)} · ${n} ×</div></div>`; }
+function heldDlg(){ closeModal(); if(!db.held.length){ posToast('لا توجد فواتير منتظرة'); return; }
+  modal('⏸ الفواتير المنتظرة ('+db.held.length+')',`<style>.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}.hcard{background:linear-gradient(#fff,#eef3fb);border:2px solid #2f6fd0;border-radius:16px;padding:12px 14px;cursor:pointer;box-shadow:0 3px 8px rgba(15,52,112,.25)}.hcard:active{transform:scale(.97)}.hc1{display:flex;justify-content:space-between;align-items:center;color:#1f55a8;font-size:18px}.hc1 u{text-decoration:none;color:#c62828;font-size:20px;padding:2px 8px}.hcn{font-size:22px;font-weight:bold;margin:6px 0 2px;color:#111}.hct{font-size:26px;font-weight:bold;color:#0a7a2f;margin:4px 0}.hcs{font-size:14px;color:#556}</style><div class="hgrid">${db.held.map(heldCard).join('')}</div>`,[{t:'إغلاق'}]); const w=document.querySelector('#modal .win'); if(w) w.classList.add('full'); }
 function heldRender(){
-  const e=$('#pwl'); if(!e) return;
-  e.innerHTML=db.held.map((h,i)=>{ const c=db.customers.find(x=>x.id===h.cust), tot=fmt(r2(h.cart.reduce((a,l)=>a+lineTotal(l),0)-num(h.discount))), t=String(h.time||'').replace(/^(\d{4})-(\d\d)-(\d\d)/,'$3/$2/$1');
-    return `<div class="pt hb" onclick="resumeHeld(${i})"><span dir="auto"><b>Bon ${i+1}</b> <small>${esc(t)}</small><br><b>${esc(c?c.name:(h.name||'—'))}</b>${c&&h.name?' · '+esc(h.name):''}<br><b style="font-size:15px">${tot}</b></span><u onclick="event.stopPropagation();delHeld(${i})">✕</u></div>`; }).join('');
+  const e=$('#pwl'); if(!e) return; const n=db.held.length;
+  e.innerHTML=`<button class="bl hbtn" onclick="heldDlg()" ${n?'':'style="opacity:.6"'}>⏸ الفواتير المنتظرة${n?` <b class="hbn">${n}</b>`:''}</button>`;
 }
 function cashierHold(){
   if(!cart.length) return;
