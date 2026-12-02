@@ -153,7 +153,7 @@ button{border-radius:10px}input,select,textarea{border-radius:8px}
 .ov{background:#e6e8eb}.oh{background:#2b2f36;border-radius:0 0 16px 16px}
 .ptoast{border-radius:24px}
 .pl .nl2{font-size:12px;color:#44607a;direction:ltr;text-align:start}
-.ltiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:12px 0}
+.lav{width:84px;height:84px;border-radius:14px;object-fit:cover;background:linear-gradient(#cfe0f8,#9db9e3);display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:bold;color:#1f55a8;margin:0 auto 4px;overflow:hidden}.lav img{width:100%;height:100%;object-fit:cover}.ltiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:12px 0}
 .ltile{border-radius:16px;padding:16px 8px;display:flex;flex-direction:column;gap:4px;background:linear-gradient(#fff,#eef0f3);box-shadow:0 2px 6px rgba(0,0,0,.15)}.ltile.on{outline:3px solid #2f6fd8}
 .ldots{font-size:30px;letter-spacing:6px;min-height:42px;direction:ltr}
 .lpad{display:grid;grid-template-columns:repeat(3,76px);gap:8px;justify-content:center;margin:8px 0}.lpad button{height:62px;font-size:24px;border-radius:50%}
@@ -461,7 +461,7 @@ function payPay(id){ const r=db.payroll.find(x=>x.id===id); const net=r2(r.base+
 function mgmtBoxes(){ return `
  <div class="box" style="max-width:520px"><h3>المستودعات / الفروع</h3><table>${db.warehouses.map(w=>`<tr><td>${esc(w.name)}</td><td>${esc(ccName(w.cc))}</td><td><button onclick="whForm('${w.id}')">تعديل</button></td></tr>`).join('')}</table><p><button onclick="whForm()">+ مستودع / فرع</button></p></div>
  <div class="box" style="max-width:520px"><h3>مراكز التكلفة</h3><table>${db.costCenters.map(c=>`<tr><td>${esc(c.name)}</td><td><button onclick="ccForm('${c.id}')">تعديل</button></td></tr>`).join('')}</table><p><button onclick="ccForm()">+ مركز تكلفة</button></p></div>
- <div class="box" style="max-width:520px"><h3>المستخدمون والصلاحيات</h3><table><tr><td>${esc(db.account.email)}</td><td>مدير (صاحب الحساب)</td><td></td></tr>${db.users.map(u=>`<tr><td>${esc(u.name)} (${esc(u.username)})</td><td>${({cashier:'كاشير',accountant:'محاسب',manager:'مدير'})[u.role]} — ${esc(whName(u.wh))}</td><td><button onclick="userForm('${u.id}')">تعديل</button> <button onclick="userDel('${u.id}')">حذف</button></td></tr>`).join('')}</table><p><button onclick="userForm()">+ مستخدم</button> <button onclick="ownerSecurity()">🔐 رقمي السري وكرتي</button></p></div>`; }
+ <div class="box" style="max-width:520px"><h3>المستخدمون والصلاحيات</h3><table><tr><td>${esc(db.account.email)}</td><td>مدير (صاحب الحساب)</td><td></td></tr>${db.users.map(u=>`<tr><td>${u.photo?`<img src="${u.photo}" style="height:32px;width:32px;border-radius:8px;object-fit:cover;vertical-align:middle"> `:''}${esc(u.name)} (${esc(u.username)})</td><td>${({cashier:'كاشير',accountant:'محاسب',manager:'مدير'})[u.role]} — ${esc(whName(u.wh))}</td><td><button onclick="userForm('${u.id}')">تعديل</button> <button onclick="userDel('${u.id}')">حذف</button></td></tr>`).join('')}</table><p><button onclick="userForm()">+ مستخدم</button> <button onclick="ownerSecurity()">🔐 رقمي السري وكرتي</button></p></div>`; }
 function whForm(id){ const w=id?db.warehouses.find(x=>x.id===id):{name:'',cc:''};
   modal(id?'تعديل':'مستودع / فرع جديد',`<label class="f"><span>الاسم</span><input id="w_n" value="${esc(w.name)}"></label><label class="f"><span>مركز التكلفة</span><select id="w_c">${ccOpts(w.cc)}</select></label>`,
    [{t:'حفظ',big:1,fn:()=>{const n=val('w_n').trim(); if(!n) return false; if(id){w.name=n;w.cc=val('w_c');} else db.warehouses.push({id:uid(),name:n,cc:val('w_c')}); save(); vSettings();}},{t:'إلغاء'}]); }
@@ -647,7 +647,7 @@ function vCashier(){
   $('#main').innerHTML=`<div class="pos">
    <div class="ptop">
      <button class="pb ico" onclick="posMenu()">☰</button>
-     <div class="pbrand">${st.logo?`<span class="blogo" style="width:auto;min-width:52px;padding:0 6px"><img src="${st.logo}" style="height:38px;max-width:110px;object-fit:contain"></span>`:'<span class="blogo"></span>'}<span class="bname" dir="auto">${esc(st.company||'MBG Accounting')}</span><span class="bname" dir="auto" style="font-weight:600;font-size:15px;color:#1f55a8">👤 ${esc(cu.name)}</span></div>
+     <div class="pbrand">${st.logo?`<span class="blogo" style="width:auto;min-width:52px;padding:0 6px"><img src="${st.logo}" style="height:38px;max-width:110px;object-fit:contain"></span>`:'<span class="blogo"></span>'}<span class="bname" dir="auto">${esc(st.company||'MBG Accounting')}</span><button class="bname" dir="auto" title="قفل / تبديل المستخدم" style="font-weight:600;font-size:15px;color:#1f55a8;cursor:pointer" onclick="posLock()">🔒 ${esc(cu.name)}</button></div>
      <button class="pb" onclick="custPick()">👤 <span id="pcust"></span></button>
      
      <div class="pscale"><button class="pb" title="Zero" onclick="scaleZeroSet()">&gt;0&lt;</button><button class="pb" title="Tare" onclick="scaleTareSet()">&gt;T&lt;</button><div class="pwt"><span id="pwv">0.000</span> kg</div><button class="pb" id="scaleBtn" onclick="scaleConnect()">⚖</button></div>
@@ -764,7 +764,7 @@ function cancelAll(){
 }
 function cancelDlg(){ if(!cart.length) return posToast('الفاتورة فارغة'); modal('إلغاء',`<p>ماذا تريد؟</p>`,[{t:'حذف السطر المحدد',big:1,fn:()=>{ const l=lineSel(); if(l) cartDel(sel); }},{t:'إلغاء الفاتورة كلها',fn:()=>{ mgrGuard('clear','إلغاء الفاتورة كلها',()=>{ cart=[];cDiscount=0;cDiscPct=0;sel=-1;cCust='';custUpd(); cartRender(); }); }},{t:'رجوع'}]); }
 function cashierClear(){ cancelDlg(); }
-function drawerOpen(){ db.drawerLog.push({t:nowStr(),u:cu.name}); save(); posToast('تم تسجيل فتح الدرج'); }
+function drawerOpen(){ if(!cu||!session) return; db.drawerLog.push({t:nowStr(),u:cu.name}); save(); posToast('تم تسجيل فتح الدرج'); }
 function findDlg(){
   modal('اختيار مادة',`<input id="fq" style="width:100%;font-size:18px" placeholder="اسم / باركود / رقم"><div id="fres" class="scroll" style="max-height:55vh;margin-top:6px"></div>`,[{t:'إغلاق'}]);
   const run=()=>{ const q=val('fq').trim(); const r=q?searchItems(q).slice(0,60):db.items.slice(0,60); window._res=r; $('#fres').innerHTML='<table>'+r.map((it,i)=>`<tr style="cursor:pointer" onclick="closeModal();pickRes(${i})"><td dir="auto">${esc(it.name)}</td><td>${esc(it.barcode||'')}</td><td class="n">${fmt(curPrice(it))}</td><td class="n">${stockIn(it,cu.wh)}</td></tr>`).join('')+'</table>'; };

@@ -53,7 +53,7 @@ async function doLogin(){
 function genCard(){ return 'U'+String(Math.floor(Math.random()*1e8)).padStart(8,'0'); }
 function userForm(id){
   const u=id?db.users.find(x=>x.id===id):{name:'',username:'',role:'cashier',wh:mainWh(),card:genCard(),nfc:'',lang:''};
-  modal(id?'تعديل مستخدم':'مستخدم جديد',`<label class="f"><span>الاسم</span><input id="u_n" value="${esc(u.name)}"></label><label class="f"><span>اسم الدخول</span><input id="u_u" dir="ltr" value="${esc(u.username)}"></label>
+  modal(id?'تعديل مستخدم':'مستخدم جديد',`<label class="f"><span>الاسم</span><input id="u_n" value="${esc(u.name)}"></label><label class="f"><span>صورة المستخدم</span><div class="bar" style="margin:0">${u.photo?`<img src="${u.photo}" style="height:50px;border-radius:8px">`:''}<input type="file" id="u_ph" accept="image/*"></div></label><label class="f"><span>اسم الدخول</span><input id="u_u" dir="ltr" value="${esc(u.username)}"></label>
    <label class="f"><span>كلمة السر ${id?'(اتركها فارغة بدون تغيير)':''}</span><input id="u_p" type="password"></label>
    <label class="f"><span>رقم سري (أرقام فقط، 4–8) ${id&&u.pinHash?'(اتركه فارغاً بدون تغيير)':''}</span><input id="u_pin" inputmode="numeric" dir="ltr" maxlength="8"></label>
    <label class="f"><span>كرت المستخدم (باركود — يُطبع ويُمسح بالسكانر)</span><div class="bar" style="margin:0"><input id="u_card" class="grow" dir="ltr" value="${esc(u.card||'')}"><button onclick="$('#u_card').value=genCard()">توليد</button>${id?`<button onclick="userCardPrint('${id}')">🖨 طباعة الكرت</button>`:''}</div></label>
@@ -69,7 +69,7 @@ function userForm(id){
      if(pin&&!/^\d{4,8}$/.test(pin)){alert('الرقم السري أرقام فقط (4 إلى 8)');return false;}
      const tk=t=>normTok(t); const dup=db.users.find(x=>x.id!==id&&((card&&x.card&&tk(x.card)===tk(card))||(nfc&&x.nfc&&tk(x.nfc)===tk(nfc))));
      if(dup){alert('الكرت أو مفتاح NFC مستخدم لمستخدم آخر: '+dup.name);return false;}
-     (async()=>{ const o=id?u:{id:uid()}; Object.assign(o,{name:n,username:un,role:val('u_r'),wh:val('u_w'),card,nfc,lang:val('u_l'),noSim:!document.getElementById('u_sim').checked});
+     (async()=>{ const o=id?u:{id:uid()}; const pf=document.getElementById('u_ph')&&document.getElementById('u_ph').files[0]; if(pf) o.photo=await denImgFile(pf); Object.assign(o,{name:n,username:un,role:val('u_r'),wh:val('u_w'),card,nfc,lang:val('u_l'),noSim:!document.getElementById('u_sim').checked});
        if(pw){o.salt=newSalt(); o.hash=await hashPass(pw,o.salt);} else if(!id){o.salt=newSalt(); o.hash=await hashPass(genCard(),o.salt);}
        if(pin){o.pinSalt=newSalt(); o.pinHash=await hashPass(pin,o.pinSalt);} if(!id) db.users.push(o); save(); vSettings(); })();
    }},{t:'إلغاء'}]); }
@@ -1990,3 +1990,23 @@ function layNodeDlg(id,parent){ const n=id?layNode(id):null; window._lyImg=n?n.i
    [{t:'حفظ',big:1,fn:async()=>{ const nm=val('ln_n').trim(); if(!nm){ alert('اكتب الاسم'); return false; } const f=document.getElementById('ln_f').files[0]; const img=f?await denImgFile(f):window._lyImg; if(n){ n.name=nm; n.color=val('ln_c'); n.img=img; } else { const x={id:uid(),name:nm,color:val('ln_c'),img,parent:parent||'',cells:{}}; layCfg().nodes.push(x); if(parent) layS=x.id; else { layG=x.id; layS=''; } } save(); setTimeout(layEdit,0); }},
     ...(n?[{t:'▲',keep:1,fn:()=>layMove(n,-1)},{t:'▼',keep:1,fn:()=>layMove(n,1)},{t:'🗑 حذف',fn:()=>{ if(!confirm('حذف «'+n.name+'» وكل أزرارها؟')) return false; const ids=new Set([n.id]); layCfg().nodes.forEach(x=>{ if(ids.has(x.parent)) ids.add(x.id); }); layCfg().nodes=layCfg().nodes.filter(x=>!ids.has(x.id)); save(); setTimeout(layEdit,0); }}]:[]),{t:'إلغاء',fn:()=>{ setTimeout(layEdit,0); }}]); }
 function layMove(n,d){ const L=layCfg(), sib=L.nodes.filter(x=>(x.parent||'')===(n.parent||'')), i=sib.indexOf(n), j=i+d; if(j<0||j>=sib.length) return; const a=L.nodes.indexOf(n), b=L.nodes.indexOf(sib[j]); [L.nodes[a],L.nodes[b]]=[L.nodes[b],L.nodes[a]]; save(); posToast('تم النقل'); }
+
+/* ===== قفل الكاشير + شاشة المستخدمين (آخر 4 دخلوا) ===== */
+const recGet=()=>{ try{ return JSON.parse(localStorage.getItem('mbg_recent')||'[]'); }catch(e){ return []; } };
+const recAdd=id=>{ try{ localStorage.setItem('mbg_recent',JSON.stringify([id,...recGet().filter(x=>x!==id)].slice(0,12))); }catch(e){} };
+(function(){ const o=loginOk; loginOk=function(u){ if(u&&u.id) recAdd(u.id); return o.apply(this,arguments); }; })();
+function posLock(){ if(!cu) return; try{ closeModal(); }catch(e){} session=false; cu=null; boot(); }
+function lAvatar(u){ const ph=u.owner?db.settings.logo:u.photo; return `<div class="lav">${ph?`<img src="${ph}">`:esc((u.name||'?').trim().charAt(0).toUpperCase())}</div>`; }
+function loginTiles(showAll){
+  const ac=db.account, all=[{id:'owner',name:ac.company.name,role:'manager',owner:1},...db.users];
+  const rec=recGet().map(id=>all.find(u=>u.id===id)).filter(Boolean).slice(0,4);
+  const list=(showAll||!rec.length)?all:rec;
+  $('#l_body').innerHTML=`<div class="ltiles">${list.map(u=>`<button class="ltile" onclick="pinOpen('${u.id}')">${lAvatar(u)}<b>${esc(u.name)}</b><small>${{manager:'مدير',accountant:'محاسب',cashier:'كاشير'}[u.role]||''}</small></button>`).join('')}</div>${(!showAll&&rec.length&&all.length>rec.length)?`<div class="center"><button onclick="loginTiles(true)">👥 كل الموظفين (${all.length})</button></div>`:''}`;
+  const sc=document.getElementById('l_scan'); if(sc) sc.focus();
+}
+function pinOpen(id){
+  _pinUser=id; _pinBuf=''; const all=[{id:'owner',name:db.account.company.name,owner:1},...db.users], u=all.find(x=>x.id===id);
+  $('#l_body').innerHTML=`<div class="center">${lAvatar(u)}<b style="font-size:20px">${esc(u.name)}</b><div id="l_dots" class="ldots"></div><div class="lpad">${[1,2,3,4,5,6,7,8,9,'⌫',0,'✓'].map(k=>`<button onclick="pinKey('${k}')">${k}</button>`).join('')}</div><div class="muted" style="font-size:13px">أدخل الرقم السري، أو امسح كرتك / قرّب مفتاح NFC</div><button onclick="loginTiles()">↩</button></div>`;
+  pinDots();
+}
+document.addEventListener('keydown',e=>{ if(!session&&_pinUser&&document.getElementById('l_dots')){ window._lsb=window._lsb||{b:'',t:0}; const now=Date.now(); if(now-window._lsb.t>80) window._lsb.b=''; window._lsb.t=now; if(e.key.length===1) window._lsb.b+=e.key; else if(e.key==='Enter'&&window._lsb.b.length>=6){ const v=window._lsb.b; window._lsb.b=''; _pinBuf=''; e.stopImmediatePropagation(); e.preventDefault(); scanLogin(v); } } },true);
