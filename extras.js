@@ -1452,3 +1452,35 @@ function doneHtml(){
     ${s.total<-0.004?`<div class="dn_l"><b>${T.ref}</b><b>${m(-s.total-num(s.round))}</b></div>`:`<div class="dn_l"><b>${T.rest}</b><b>${m(dueLeft)}</b></div>`}${doneChange>0?`<div class="dn_l"><b>${T.chg}</b><b style="font-size:26px">${m(doneChange)}</b></div>`:''}</div>
    <div class="bar" onclick="event.stopPropagation()" style="margin-top:10px;font-family:inherit">${Object.keys(RL).map(l=>`<button class="pb" onclick="printSale(doneSale,'receipt',doneChange,'${l}')">🖨 ${langName(l)}</button>`).join('')}<button class="pb" onclick="waSale(doneSale.id)">واتساب</button><button class="pb big" onclick="doneSale=null;cartRender();posClr()">▶ ${T.t3}</button></div></div>`;
 }
+
+/* ===== شاشة الزبون بعد الدفع: نفس شاشة النظام الهولندي (إطار برتقالي + Kassabon + VOLGENDE KLANT) ===== */
+function custDoneHtml(s,chg){
+  const T=DONE_T.nl, m=x=>r2(num(x)).toFixed(2).replace('.',','), part=r2(s.total-s.paid)>0.004, dueLeft=Math.max(0,r2(s.total-s.paid));
+  const pays=(s.payments&&s.payments.length)?s.payments:[], pm=n=>n==='نقداً'?T.cash:n==='بطاقة'?T.card:n==='آجل'?T.credit:n;
+  const vb=(typeof vatBreak==='function')?vatBreak(s.lines,s.discount):[], cnt=s.lines.reduce((a,l)=>a+(l.weighed?1:num(l.qty)),0);
+  const lines=s.lines.map(l=>{ const q=l.weighed?(Math.round(num(l.qty)*1000)/1000)+' kg':num(l.qty)+' x'; const mx=num(l.mx);
+    return `<div class="cl"><span class="a">${esc(q)} ${esc(lnm(l,'nl').toUpperCase())}</span><span class="u">${m(l.price)}</span><b>${m(lineTotal(l))}</b></div>${mx>0.004?`<div class="cl d"><span class="a">${T.disc}</span><span class="u"></span><b>-${m(mx)}</b></div>`:''}`; }).join('')+(num(s.discount)>0.004?`<div class="cl d"><span class="a">${T.disc}</span><span class="u"></span><b>-${m(s.discount)}</b></div>`:'');
+  return `<div class="cdn" dir="ltr"><div class="cdp">
+   <div class="h1">${T.bon} ${esc(invCode(s))}</div><div class="h2">${part?T.part:T.paid}</div><hr>
+   <div class="body">${lines}<div class="stp">VOLGENDE KLANT</div></div>
+   <hr><div class="ft"><div class="bt"><b>${cnt}x</b><table><tr><th>BTW%</th><th>Omzet</th><th>BTW</th></tr>${vb.map(v=>`<tr><td>${esc(v.r)}</td><td>${m(v.net)}</td><td>${m(v.vat)}</td></tr>`).join('')}</table></div>
+   <div class="tt"><span>${T.tot}</span><b>${m(s.total)}</b></div></div>
+   <div class="hs">-- ${T.hist} --</div>
+   ${pays.map(p=>`<div class="pl"><span>${esc(pm(p.m))}</span><span>${m(p.amt)}</span></div>`).join('')}
+   <div class="pl"><span>${s.total<-0.004?T.ref:T.rest}</span><span>${s.total<-0.004?m(-s.total-num(s.round)):m(dueLeft)}</span></div>
+   ${chg>0?`<div class="pl chg"><span>${T.chg}</span><b>${m(chg)}</b></div>`:''}
+  </div></div>`;
+}
+(function(){ const o=custUpdate; custUpdate=function(){
+  if(!_cw||_cw.closed) return o(); const d=_cw.document; if(!d.getElementById('hd')) return o();
+  if(!d.getElementById('cdcss')){ const st=d.createElement('style'); st.id='cdcss'; st.textContent=`
+   #cdv{position:fixed;inset:0;background:#111;display:none;z-index:9}.cdn{width:100%;height:100%;box-sizing:border-box;padding:2.2vh 2.2vw;background:linear-gradient(#f6a54a,#e8892a)}
+   .cdp{height:100%;box-sizing:border-box;background:#dfeaf2;border-radius:3vh;padding:2vh 2.2vw;color:#222;font-family:Verdana,Tahoma,Arial,sans-serif;display:flex;flex-direction:column}
+   .cdp .h1{font-size:3.3vh}.cdp .h2{font-size:2.6vh}.cdp hr{border:0;border-top:1px solid #b7c4cf;margin:1vh 0;width:100%}
+   .cdp .body{flex:1;overflow:hidden;position:relative}.cl{display:flex;gap:2vw;font-size:4vh;padding:.4vh 0}.cl .a{flex:1;text-align:right}.cl .u{font-size:2.8vh;min-width:8vw;text-align:right}.cl b{font-weight:normal;min-width:10vw;text-align:right}.cl.d .a{padding-right:6vw}
+   .stp{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%) rotate(-12deg);font:900 3.4vh 'Arial Black',Arial,sans-serif;letter-spacing:.15vw;color:#111;opacity:.82;text-shadow:0 0 1px #000}
+   .ft{display:flex;justify-content:space-between;align-items:flex-end}.bt{display:flex;align-items:flex-end;gap:3vw}.bt b{font-size:3.6vh}.bt table{border-collapse:collapse}.bt th,.bt td{font-size:2.3vh;font-weight:normal;padding:0 2vw 0 0;text-align:right;color:#444}
+   .tt{display:flex;gap:3vw;align-items:baseline;font-size:3.6vh}.tt b{font-size:3.8vh}.hs{text-align:right;font-size:3vh;margin-top:1vh}.pl{display:flex;justify-content:flex-end;gap:5vw;font-size:3.4vh}.pl span:last-child,.pl b{min-width:10vw;text-align:right;font-weight:normal}.pl.chg{font-size:5vh;font-weight:bold}.pl.chg b{font-weight:bold}`;
+   d.head.appendChild(st); const v=d.createElement('div'); v.id='cdv'; d.body.appendChild(v); }
+  const v=d.getElementById('cdv'); if(doneSale){ v.innerHTML=custDoneHtml(doneSale,doneChange); v.style.display='block'; } else { v.style.display='none'; v.innerHTML=''; }
+  return o(); }; })();
