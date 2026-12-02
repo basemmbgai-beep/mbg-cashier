@@ -1487,7 +1487,7 @@ function custDoneHtml(s,chg){
 
 /* ===== نقاط العملاء + QR الزبون (برنامج/موقع زعفران) =====
    مسح QR الزبون بالكاشير ← يُقرأ حسابه من موقع زعفران (Firestore) ← شاشة الزبون تعرض الاسم والنقاط وما كسبه. */
-const LOY_DEF={on:true,showName:true,col:'users',fPoints:'points',fName:'name',fAddr:'address',fPhone:'phone',fQr:'qr',rate:1,write:true,qrPrefix:''};
+const LOY_DEF={on:true,showName:true,col:'users',fPoints:'points',fName:'name',fAddr:'address',fPhone:'phone',fQr:'qr',per:10,write:true,qrPrefix:''};
 const loyCfg=()=>{ const s=db.settings; s.loy=Object.assign({},LOY_DEF,s.loy||{}); return s.loy; };
 let loyCust=null;
 const loyDoc=n=>`projects/${zc().projectId||Z0.projectId}/databases/(default)/documents/${n}`;
@@ -1516,7 +1516,7 @@ function loyIsQr(q){ const cf=loyCfg(); return !!cf.on&&(/^(https?:|[\[{])/i.tes
 async function loyScan(q){ try{ posToast('⏳ …'); const c=await loyFind(q); if(!c){ beep(false); return posToast('⚠ لم يُعثر على حساب بهذا الـQR'); }
     const l=loyLocal(c); if(doneSale){ doneSale=null; } loyCust={id:c.id,name:c.name,points:c.points,earned:0,done:false,cfg:loyCfg().on}; cCust=l.id; custUpd(); cartRender(); beep(true); posToast('⭐ '+c.name+' — '+c.points+' نقطة'); }
   catch(e){ beep(false); posToast('⚠ '+e.message); } }
-const loyEarn=t=>loyCfg().on&&t>0?Math.floor(r2(t*num(loyCfg().rate))+1e-9):0;
+const loyEarn=t=>{ const c=loyCfg(), p=num(c.per)>0?num(c.per):10; return c.on&&t>0?Math.floor(r2(t)/p+1e-9):0; };
 (function(){ const o=cashierEnter; cashierEnter=function(raw){ const q=String(raw).trim(); try{ if(q&&loyIsQr(q)&&!saleByCode(q)&&!findItem(q)&&!(findItems?findItems(q):[]).length&&!searchItems(q).length) return loyScan(q); }catch(e){} return o(raw); }; })();
 (function(){ const o=payFinish; payFinish=function(ch,debt){ const L=loyCust, prev=doneSale; o(ch,debt); if(L&&doneSale&&doneSale!==prev){ loyAward(doneSale,L); } }; })();
 async function loyAward(s,L){ const e=loyEarn(s.total); L.earned=e; L.after=L.points+e; L.done=true; s.loy={id:L.id,name:L.name,before:L.points,earned:e,after:L.after};
@@ -1538,11 +1538,11 @@ function loyDlg(){ const c=loyCfg(), f=(id,l,v,ph)=>`<label class="f"><span>${l}
   modal('⭐ نقاط العملاء وQR الزبون',`<label><input type="checkbox" id="ly_on" style="width:auto" ${c.on?'checked':''}> تفعيل نقاط العملاء (مسح QR الزبون بالكاشير)</label><br>
    <label><input type="checkbox" id="ly_nm" style="width:auto" ${c.showName?'checked':''}> إظهار اسم الزبون على شاشة الزبون</label><br>
    <label><input type="checkbox" id="ly_wr" style="width:auto" ${c.write?'checked':''}> إضافة النقاط المكسوبة إلى حسابه في الموقع تلقائياً</label>
-   <label class="f"><span>نقاط لكل 1 ${cur()} (مثال 1 = نقطة لكل يورو)</span><input id="ly_rt" type="number" step="0.1" value="${c.rate}"></label>
+   <label class="f"><span>نقطة واحدة لكل ... ${cur()} في الفاتورة الواحدة (10 = نقطة لكل 10؛ فاتورة 18 ← 1 نقطة، فاتورة 5 ← 0). كل فاتورة تُحسب لوحدها ولا تُجمع الفواتير الصغيرة.</span><input id="ly_rt" type="number" step="0.5" min="1" value="${c.per}"></label>
    <div class="muted">ربط حقول موقع زعفران (يجب تسجيل الدخول من ☰ ← 🔄 الربط مع موقع زعفران):</div>
    ${f('ly_col','اسم مجموعة العملاء (Collection)',c.col,'users')}<div class="bar">${f('ly_fn','حقل الاسم',c.fName)}${f('ly_fp','حقل النقاط',c.fPoints)}</div><div class="bar">${f('ly_fa','حقل العنوان',c.fAddr)}${f('ly_fh','حقل الهاتف',c.fPhone)}</div>${f('ly_fq','حقل محتوى الـQR (اختياري)',c.fQr)}${f('ly_pf','بادئة الـQR (اختياري)',c.qrPrefix||'')}
    <div class="bar"><button onclick="loyTest()">🔬 فحص: اعرض حقول أول عميل</button></div><div id="ly_o" class="muted" dir="ltr" style="white-space:pre-wrap;max-height:160px;overflow:auto"></div>`,
-   [{t:'حفظ',big:1,fn:()=>{ Object.assign(loyCfg(),{on:$('#ly_on').checked,showName:$('#ly_nm').checked,write:$('#ly_wr').checked,rate:num($('#ly_rt').value)||1,col:val('ly_col').trim()||'users',fName:val('ly_fn').trim(),fPoints:val('ly_fp').trim(),fAddr:val('ly_fa').trim(),fPhone:val('ly_fh').trim(),fQr:val('ly_fq').trim(),qrPrefix:val('ly_pf').trim()}); save(); try{ custUpdate(); }catch(e){} }},{t:'إغلاق'}]); }
+   [{t:'حفظ',big:1,fn:()=>{ Object.assign(loyCfg(),{on:$('#ly_on').checked,showName:$('#ly_nm').checked,write:$('#ly_wr').checked,per:num($('#ly_rt').value)>0?num($('#ly_rt').value):10,col:val('ly_col').trim()||'users',fName:val('ly_fn').trim(),fPoints:val('ly_fp').trim(),fAddr:val('ly_fa').trim(),fPhone:val('ly_fh').trim(),fQr:val('ly_fq').trim(),qrPrefix:val('ly_pf').trim()}); save(); try{ custUpdate(); }catch(e){} }},{t:'إغلاق'}]); }
 async function loyTest(){ const o=$('#ly_o'); o.textContent='⏳…'; try{ const col=val('ly_col').trim()||'users'; const j=await loyReq(FS()+'/'+col+'?pageSize=1','GET'); const d=j&&j.documents&&j.documents[0]; o.textContent=d?('id: '+d.name.split('/').pop()+'\n'+JSON.stringify(zdoc(d),null,1).slice(0,1200)):'لا توجد وثائق أو لا صلاحية قراءة'; }catch(e){ o.textContent='⚠ '+e.message; } }
 (function(){ const ov=vSettings; vSettings=function(){ ov.apply(this,arguments); const m=document.getElementById('main'); if(!m) return; const d=document.createElement('div'); d.className='box'; d.style.maxWidth='700px'; d.innerHTML=`<h3>⭐ نقاط العملاء</h3><button class="big" onclick="loyDlg()">إعدادات النقاط وQR الزبون</button>`; m.appendChild(d); }; })();
 
