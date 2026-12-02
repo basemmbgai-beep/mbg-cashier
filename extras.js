@@ -869,3 +869,71 @@ function mixSave(){ mixKeep(); const o=mxf; o.price=num(o.price);
   if(!o.name.trim()) o.name=o.type==='mix'?(o.n+' بـ '+o.price):'كومبو '+o.price; const i=o._i; delete o._i;
   if(i!=null) mixAll()[i]=o; else mixAll().push(o); save(); setTimeout(mixOpen,0); }
 (function(){ const ov=vItems; vItems=function(){ ov.apply(this,arguments); if(!pgCanEdit()) return; const b=[...document.querySelectorAll('#main .bar button')].find(x=>/مادة جديدة/.test(x.textContent)); if(!b) return; const a=document.createElement('button'); a.textContent='🏷 عروض مشكّلة'; a.onclick=mixOpen; b.parentElement.appendChild(a); }; })();
+
+/* ===== الوزن/الحجم بعد اسم المادة (حسب اللغة) ===== */
+const WUNITS=[['kg','KG'],['g','GR'],['pcs','PCS'],['box','BOX'],['l','LT'],['ml','ML']];
+const WU_NAMES={kg:{ar:'كغ',nl:'kg',en:'kg'},g:{ar:'غ',nl:'g',en:'g'},pcs:{ar:'قطعة',nl:'st.',en:'pcs'},box:{ar:'كرتونة',nl:'doos',en:'box'},l:{ar:'لتر',nl:'l',en:'L'},ml:{ar:'مل',nl:'ml',en:'ml'}};
+function wuNorm(u){ u=String(u||'').trim().toLowerCase(); const m={kg:'kg',kilo:'kg',كغ:'kg',g:'g',gr:'g',gram:'g',غ:'g',غرام:'g',pcs:'pcs',pc:'pcs',pices:'pcs',pieces:'pcs',piece:'pcs',st:'pcs',قطعة:'pcs',box:'box',doos:'box',كرتونة:'box',l:'l',lt:'l',ltr:'l',liter:'l',litre:'l',لتر:'l',ml:'ml',مل:'ml'}; return m[u]||''; }
+function wtTxt(x,lang){ const n=String(x.wn!=null?x.wn:(x.weightNum||'')).trim(), u=wuNorm(x.wu!=null?x.wu:x.weightUnit); if(!n||!u) return ''; const L=WU_NAMES[u]; return n+' '+(L[lang]||L.en); }
+function _withW(base,x,lang){ const w=wtTxt(x,lang); if(!w) return base; const n=String(x.wn!=null?x.wn:x.weightNum).trim().replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); if(new RegExp('(^|\\D)'+n+'\\s*(g|gr|kg|ml|l|lt|ltr|غ|غرام|كغ|مل|لتر)(\\b|$)','i').test(base)) return base; return base+' '+w; }
+const _lnm0=lnm; lnm=function(l,lang){ return _withW(_lnm0(l,lang),l,lang); };
+function lblName(i){ const lang=curL(); const n=i.names; const b=(n&&(n[lang]||n.ar||n.nl||n.en))||i.name; return _withW(b,i,lang); }
+
+/* ===== Tab: تنقل صريح بين الحقول ===== */
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Tab'||e.ctrlKey||e.altKey||e.metaKey) return;
+  const a=document.activeElement; if(!a||!/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+  const root=a.closest('#mbody,#ov,#main')||document.body; if(root.id==='main'&&typeof view!=='undefined'&&view==='cashier') return;
+  const ok=el=>{ if(el.disabled||el.readOnly||el.type==='hidden'||el.type==='file'||el.tabIndex<0) return false; const d=el.closest('details'); if(d&&!d.open) return false; const r=el.getBoundingClientRect(); return r.width>0&&r.height>0&&getComputedStyle(el).visibility!=='hidden'&&(!el.checkVisibility||el.checkVisibility()); };
+  const all=[...root.querySelectorAll('input,select,textarea')].filter(ok); const i=all.indexOf(a); if(i<0||all.length<2) return;
+  const nx=all[(i+(e.shiftKey?-1:1)+all.length)%all.length]; e.preventDefault(); nx.focus(); if(nx.select&&/^(text|number|search|tel|email|password|)$/.test(nx.type||'')) try{ nx.select(); }catch(x){}
+},true);
+
+/* ===== كيبورد اللمس على الشاشة ===== */
+const TK={on:false,lang:'en',shift:false,sym:false,el:null,t:0};
+const TK_L={
+  en:[['q','w','e','r','t','y','u','i','o','p'],['a','s','d','f','g','h','j','k','l'],['z','x','c','v','b','n','m']],
+  ar:[['ض','ص','ث','ق','ف','غ','ع','ه','خ','ح','ج'],['ش','س','ي','ب','ل','ا','ت','ن','م','ك','ط'],['ئ','ء','ؤ','ر','ى','ة','و','ز','ظ','د','ذ']],
+  sym:[['1','2','3','4','5','6','7','8','9','0'],['@','#','€','$','%','&','*','-','+','/'],['.',',','!','?',':',';','(',')','=','_']]
+};
+const touchKbOk=()=>(db&&db.settings&&db.settings.touchKb!=='off')&&(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches);
+function tkEl(){ let k=document.getElementById('tkb'); if(!k){ k=document.createElement('div'); k.id='tkb'; k.setAttribute('dir','ltr'); document.body.appendChild(k);
+  k.addEventListener('mousedown',e=>e.preventDefault()); k.addEventListener('touchstart',e=>{ if(e.target.closest('button')) e.preventDefault(); },{passive:false});
+  k.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) tkPress(b.dataset.k); }); }
+  return k; }
+function tkRender(){ const k=tkEl(); const num=TK.el&&(TK.el.inputMode==='decimal'||TK.el.inputMode==='numeric'||TK.el.type==='number'||TK.el.type==='tel');
+  const row=(a)=>`<div class="tkr">${a.map(c=>`<button data-k="${c}">${TK.shift&&!TK.sym&&TK.lang==='en'?c.toUpperCase():c}</button>`).join('')}</div>`;
+  let rows;
+  if(num) rows=`<div class="tkr">${['7','8','9'].map(c=>`<button data-k="${c}">${c}</button>`).join('')}<button data-k="⌫" class="w">⌫</button></div><div class="tkr">${['4','5','6'].map(c=>`<button data-k="${c}">${c}</button>`).join('')}<button data-k="⇥" class="w">Tab</button></div><div class="tkr">${['1','2','3'].map(c=>`<button data-k="${c}">${c}</button>`).join('')}<button data-k="↵" class="w ent">↵</button></div><div class="tkr"><button data-k="0">0</button><button data-k=".">.</button><button data-k=",">,</button><button data-k="x" class="w">✕ إغلاق</button></div>`;
+  else { const L=TK.sym?TK_L.sym:TK_L[TK.lang]; rows=L.map(row).join('')+`<div class="tkr"><button data-k="⇧" class="w ${TK.shift?'on':''}">⇧</button><button data-k="sym" class="w">${TK.sym?'ABC':'123'}</button><button data-k="lang" class="w">${TK.lang==='en'?'العربية':'English'}</button><button data-k=" " class="sp">␣</button><button data-k="⌫" class="w">⌫</button><button data-k="⇥" class="w">Tab</button><button data-k="↵" class="w ent">↵</button><button data-k="x" class="w">✕</button></div>`; }
+  k.innerHTML=rows; k.style.display='block'; document.body.classList.add('kbOn'); document.documentElement.style.setProperty('--kbh',k.offsetHeight+'px'); }
+function tkHide(){ const k=document.getElementById('tkb'); if(k) k.style.display='none'; document.body.classList.remove('kbOn'); TK.on=false; }
+function tkInsert(s){ const el=TK.el; if(!el||!el.isConnected) return; el.focus(); const t=el.type;
+  if(typeof el.selectionStart==='number'&&!/^(number|email)$/.test(t)){ const a=el.selectionStart,b=el.selectionEnd; el.setRangeText(s,a,b,'end'); }
+  else { el.value=(el.value||'')+s; }
+  el.dispatchEvent(new Event('input',{bubbles:true})); }
+function tkBack(){ const el=TK.el; if(!el||!el.isConnected) return; el.focus();
+  if(typeof el.selectionStart==='number'&&!/^(number|email)$/.test(el.type)){ let a=el.selectionStart,b=el.selectionEnd; if(a===b&&a>0) a--; el.setRangeText('',a,b,'end'); } else el.value=(el.value||'').slice(0,-1);
+  el.dispatchEvent(new Event('input',{bubbles:true})); }
+function tkPress(c){ const el=TK.el;
+  if(c==='x'){ tkHide(); return; }
+  if(c==='⇧'){ TK.shift=!TK.shift; tkRender(); return; }
+  if(c==='sym'){ TK.sym=!TK.sym; tkRender(); return; }
+  if(c==='lang'){ TK.lang=TK.lang==='en'?'ar':'en'; TK.sym=false; tkRender(); return; }
+  if(c==='⌫'){ tkBack(); return; }
+  if(c==='⇥'){ if(el) el.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true})); return; }
+  if(c==='↵'){ if(!el) return; if(el.tagName==='TEXTAREA'){ tkInsert('\n'); return; }
+    ['keydown','keypress','keyup'].forEach(t=>el.dispatchEvent(new KeyboardEvent(t,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true}))); return; }
+  let ch=c; if(TK.shift&&TK.lang==='en'&&!TK.sym) ch=c.toUpperCase(); tkInsert(ch); if(TK.shift){ TK.shift=false; tkRender(); } }
+document.addEventListener('pointerdown',e=>{ TK.t=Date.now(); TK.tgt=e.target; },true);
+document.addEventListener('focusin',e=>{ const el=e.target; if(!el||!/^(INPUT|TEXTAREA)$/.test(el.tagName)) return;
+  if(/^(checkbox|radio|date|time|datetime-local|file|button|submit|color|range|month|week)$/.test(el.type)) return;
+  if(!touchKbOk()) return; if(Date.now()-TK.t>700||TK.tgt!==el) return; TK.el=el; TK.on=true; tkRender();
+  setTimeout(()=>{ try{ el.scrollIntoView({block:'center'}); }catch(x){} },60); });
+document.addEventListener('pointerdown',e=>{ const k=document.getElementById('tkb'); if(!TK.on||!k) return; if(k.contains(e.target)||/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; if(e.target.closest&&e.target.closest('button,select')) return; tkHide(); });
+(function(){ const st=document.createElement('style'); st.textContent=`#tkb{display:none;position:fixed;left:0;right:0;bottom:0;z-index:200;background:#d9dde3;border-top:2px solid #98a;padding:6px;user-select:none}
+#tkb .tkr{display:flex;gap:5px;margin-bottom:5px;justify-content:center}#tkb button{flex:1;max-width:80px;height:52px;font-size:22px;border-radius:7px;border:1px solid #889;background:#fff;color:#111;padding:0}#tkb button.w{max-width:110px;font-size:17px;background:#c4c9d2}#tkb button.on{background:#2f6fed;color:#fff}#tkb button.ent{background:#2f9e44;color:#fff}#tkb button.sp{max-width:none;flex:4}#tkb button:active{background:#aab}
+body.kbOn{padding-bottom:var(--kbh,0)}body.kbOn #modal{padding-bottom:var(--kbh,0)}`; document.head.appendChild(st); })();
+(function(){ const ov=vSettings; vSettings=function(){ ov.apply(this,arguments); const m=document.getElementById('main'); if(!m) return; const d=document.createElement('div'); d.className='box'; d.style.maxWidth='700px'; const on=db.settings.touchKb!=='off';
+  d.innerHTML=`<h3>⌨ كيبورد اللمس</h3><label><input type="checkbox" id="s_tkb" ${on?'checked':''}> إظهار الكيبورد على الشاشة عند لمس حقل نصي (للشاشات التاتش فقط)</label><p class="muted">يمكن أيضاً إغلاقه بزر ✕ على الكيبورد نفسه.</p>`;
+  m.appendChild(d); d.querySelector('#s_tkb').onchange=function(){ db.settings.touchKb=this.checked?'on':'off'; if(!this.checked) tkHide(); save(); }; }; })();
