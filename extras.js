@@ -1243,7 +1243,7 @@ function appExitAny(){ try{ if(typeof cu!=='undefined'&&cu&&typeof db!=='undefin
 
 /* ===== إشعار فوري عند وصول شيء من تطبيق الرفوف ===== */
 let _shSeen=null,_shNew=0;
-async function shPoll(){ const c=shc(); if(!c.pid||!c.key||document.hidden&&0) return; try{ const l=(await shList('tasks')).filter(t=>t.status!=='done'); const ids=new Set(l.map(t=>t.id));
+async function shPoll(){ const c=shc(); if(!c.pid||!c.key||document.hidden&&0) return; try{ const l=(await shList('tasks')).filter(t=>t.status!=='done'&&t.type!=='qc'); const ids=new Set(l.map(t=>t.id));
   if(_shSeen===null){ _shSeen=ids; } else { const fresh=l.filter(t=>!_shSeen.has(t.id)); if(fresh.length){ const T={print:'للطباعة',review:'للمراجعة',count:'جرد'}; const f=fresh[0]; const msg='📱 '+(f.who||'عامل')+': '+(f.itemName||f.newName||f.aiName||f.barcode||'مادة')+' ('+(T[f.type]||'')+')'+(fresh.length>1?' +'+(fresh.length-1):'');
       _shNew+=fresh.length; posToast(msg); try{ if(window.Notification){ if(Notification.permission==='granted') new Notification('تطبيق الرفوف',{body:msg}); else if(Notification.permission==='default') Notification.requestPermission(); } }catch(e){} try{ const A=new (window.AudioContext||window.webkitAudioContext)(),o=A.createOscillator(),g=A.createGain(); o.connect(g); g.connect(A.destination); o.frequency.value=880; g.gain.value=.08; o.start(); setTimeout(()=>{ o.stop(); A.close(); },250); }catch(e){} shBadge(); }
     _shSeen=ids; } }catch(e){} }
@@ -1346,3 +1346,41 @@ function simMany(list){ const q=[...new Set(list.filter(Boolean))]; const next=(
   if(!(cu&&cu.noSim)){ const mb=document.getElementById('mbody'); if(mb&&!document.getElementById('sm_btn')){ const b=document.createElement('button'); b.type='button'; b.id='sm_btn'; b.textContent='🔎 مواد مشابهة'; b.style.margin='0 0 6px 6px'; b.onclick=()=>{ const cur0=id?itemById(id):null; if(cur0) simCheck(cur0,true); else alert('احفظ المادة أولاً'); }; mb.insertBefore(b,mb.firstChild); } }
   const sv=document.querySelector('#mfoot button.big'); if(!sv) return; const f=sv.onclick;
   sv.onclick=function(ev){ const r=f.call(this,ev); let tries=0; const iv=setInterval(()=>{ tries++; if(document.getElementById('f_nm')&&tries<40) return; clearInterval(iv); if(tries>=40) return; const saved=id?itemById(id):(db.items.length>before?db.items[db.items.length-1]:null); if(saved&&(!id||Math.abs(num(saved.price)-p0)>0.004)){ _simDone.delete(saved.id); simCheck(saved); } },400); return r; }; }; })();
+
+/* ===== جداول التسعير (تشييك أسعار سريع من الجوال) + أرشيف المطبوع ===== */
+let _qcS=[],_qcT=[],_qcTab='';
+const _qcV={mismatch:'غير مطابق',notfound:'غير موجود بالنظام',noprice:'بدون سعر'};
+async function qcDlg(cached){ const c=shc(); if(!c.pid||!c.key) return alert('أدخل إعدادات السحابة من زر «تطبيق الرفوف» أولاً');
+  if(!cached){ plOv('<div style="padding:30px;text-align:center">⏳ جاري التحميل…</div>',true,500); try{ _qcS=(await shList('sheets')).sort((a,b)=>(b.at||0)-(a.at||0)); _qcT=(await shList('tasks')).filter(t=>t.type==='qc'); }catch(e){ plOv('<div style="color:#b00">'+esc(e.message)+'</div>',true,500); return; } }
+  const nw=sid=>_qcT.filter(t=>t.sheet===sid&&t.status!=='printed'); if(!_qcTab||(_qcTab!=='arch'&&!_qcS.some(s=>s.id===_qcTab))) _qcTab=_qcS.length?_qcS[0].id:'arch';
+  const tabs=_qcS.map(s=>`<button class="${_qcTab===s.id?'big':''}" data-tab="${s.id}">${esc(s.name)} (${nw(s.id).length})</button>`).join('')+`<button class="${_qcTab==='arch'?'big':''}" data-tab="arch">🗄 مواد تم طبعها (${_qcT.filter(t=>t.status==='printed').length})</button>`;
+  let body='';
+  if(_qcTab==='arch'){ const P=_qcT.filter(t=>t.status==='printed').sort((a,b)=>(b.printedAt||0)-(a.printedAt||0)); const G=new Map(); P.forEach(t=>{ const k=t.printedAt||0; if(!G.has(k)) G.set(k,[]); G.get(k).push(t); });
+    body=`<div class="bar"><button id="qc_re">🖨 إعادة طباعة المحدد</button><button id="qc_sel">☑ تحديد الكل</button></div><div style="max-height:56vh;overflow:auto">`+([...G.entries()].map(([k,l])=>`<div style="background:#e8eefb;padding:5px 8px;margin-top:6px;border-radius:6px"><b>🕒 ${new Date(k).toLocaleString('ar')}</b> — ${l.length} مادة</div><table class="tbl"><tbody>${l.map(t=>`<tr><td><input type="checkbox" class="qc_c" data-id="${t.id}"></td><td>${esc(t.itemName||t.barcode)}</td><td>${esc((_qcS.find(s=>s.id===t.sheet)||{}).name||t.sheetName||'')}</td><td>${t.sysPrice==null?'—':fmt(t.sysPrice)}</td><td>طُبعت ${t.printN||1} مرة</td></tr>`).join('')}</tbody></table>`).join('')||'<div class="muted" style="padding:14px">لا يوجد مطبوعات بعد</div>')+'</div>'; }
+  else { const sh=_qcS.find(s=>s.id===_qcTab), E=nw(_qcTab).sort((a,b)=>(a.at||0)-(b.at||0));
+    body=`<div class="muted" style="margin:4px 0">${sh?esc(sh.note||''):''} ${sh&&sh.aisle?'• حارة '+esc(sh.aisle):''} ${sh&&sh.shelf?'• رف '+esc(sh.shelf):''} • ${sh?esc(sh.who||''):''}</div>
+     <div class="bar"><button id="qc_sel">☑ تحديد الكل</button><button id="qc_ps" class="big">🖨 طباعة المحدد</button><button id="qc_pa">🖨 طباعة الكل (${E.filter(t=>t.item).length})</button><button id="qc_rf">🔄 تحديث</button></div>
+     <div style="max-height:54vh;overflow:auto"><table class="tbl"><thead><tr><th></th><th></th><th>المادة</th><th>الباركود</th><th>سعر الرف</th><th>سعر النظام</th><th>الحالة</th><th>موقع</th><th></th></tr></thead><tbody>${E.map(t=>`<tr><td><input type="checkbox" class="qc_c" data-id="${t.id}"></td><td>${t.photo?`<img src="${t.photo}" style="height:36px;border-radius:4px;cursor:pointer" data-ph="1">`:''}</td><td>${esc(t.itemName||'؟')}</td><td dir="ltr">${esc(t.barcode||'')}</td><td>${t.tagPrice==null?'—':fmt(t.tagPrice)}</td><td>${t.sysPrice==null?'—':fmt(t.sysPrice)}</td><td style="color:#c0392b">${_qcV[t.verdict]||''}</td><td>${esc(t.aisle||'')}/${esc(t.shelf||'')}</td><td style="white-space:nowrap">${t.item?`<button data-ed="${t.item}">تعديل المادة</button>`:`<button data-nw="${t.id}">مادة جديدة</button>`}<button data-del="${t.id}">🗑</button></td></tr>`).join('')||'<tr><td colspan=9>لا توجد مواد بحاجة إلى تسعير في هذا الجدول</td></tr>'}</tbody></table></div>`; }
+  plOv(`<h3 style="margin:0 0 6px">📋 جداول التسعير — مواد بحاجة إلى تسعير</h3><div class="bar">${tabs}</div>${body}`,true,1100);
+  const q=s=>document.querySelector('#plov '+s), qa=s=>document.querySelectorAll('#plov '+s);
+  qa('[data-tab]').forEach(b=>b.onclick=()=>{ _qcTab=b.dataset.tab; qcDlg(true); });
+  if(q('#qc_sel')) q('#qc_sel').onclick=()=>{ const cs=[...qa('.qc_c')]; const on=cs.some(x=>!x.checked); cs.forEach(x=>x.checked=on); };
+  const sel=()=>[...qa('.qc_c:checked')].map(x=>x.dataset.id);
+  if(q('#qc_ps')) q('#qc_ps').onclick=()=>{ const s=sel(); if(!s.length) return alert('حدد مواد أولاً'); qcPrint(s); };
+  if(q('#qc_pa')) q('#qc_pa').onclick=()=>qcPrint(nw(_qcTab).map(t=>t.id));
+  if(q('#qc_re')) q('#qc_re').onclick=()=>{ const s=sel(); if(!s.length) return alert('حدد مواد أولاً'); qcPrint(s); };
+  if(q('#qc_rf')) q('#qc_rf').onclick=()=>qcDlg();
+  qa('[data-ph]').forEach(im=>im.onclick=()=>{ const w=window.open(); if(w) w.document.write('<img src="'+im.src+'" style="max-width:100%">'); });
+  qa('[data-ed]').forEach(b=>b.onclick=()=>{ plClose(); itemForm(b.dataset.ed); });
+  qa('[data-nw]').forEach(b=>b.onclick=()=>{ const t=_qcT.find(x=>x.id===b.dataset.nw); plClose(); itemForm(null,t&&t.barcode||''); setTimeout(()=>{ const n=document.getElementById('f_nm'); if(n&&!n.value&&t) n.value=t.itemName||''; },60); });
+  qa('[data-del]').forEach(b=>b.onclick=async()=>{ if(!confirm('حذف هذا البند من الجدول؟')) return; try{ await shReq('DELETE','/tasks/'+b.dataset.del); _qcT=_qcT.filter(x=>x.id!==b.dataset.del); qcDlg(true); }catch(e){ alert(e.message); } }); }
+function qcPrint(ids){ const E=ids.map(id=>_qcT.find(t=>t.id===id)).filter(Boolean); const seen=new Set(); const list=E.filter(t=>t.item&&!seen.has(t.item)&&seen.add(t.item)).map(t=>itemById(t.item)).filter(Boolean);
+  if(!list.length) return alert('لا توجد مواد معروفة بالنظام للطباعة (أضف المواد الجديدة أولاً)');
+  if(list.length<E.length&&!confirm('بعض البنود غير معرّفة بالنظام ولن تُطبع. متابعة؟')) return;
+  window._shCtx={ids:E.map(t=>t.id)}; window._shKeep=true; plClose(); itemPrintDlg(list); setTimeout(()=>{ const a=document.getElementById('pr_all'); if(a) a.checked=true; },80); }
+(function(){ const od=itemPrintDlg; itemPrintDlg=function(l,q){ if(!window._shKeep) window._shCtx=null; window._shKeep=false; return od.apply(this,arguments); };
+  const o=itemPrintRun; itemPrintRun=function(){ const ctx=window._shCtx; let ids=[]; if(ctx){ try{ const ob=window._prRd(); const its=(ob.all?window._pl:[window._pl[window._prSel||0]]).filter(Boolean).map(i=>i.id); ids=ctx.ids.filter(id=>{ const t=_qcT.find(x=>x.id===id); return t&&its.includes(t.item); }); }catch(e){} }
+    const r=o.apply(this,arguments);
+    if(ids.length){ const now=Date.now(); ids.forEach(id=>{ const t=_qcT.find(x=>x.id===id); const n=(t.printN||0)+1; shTaskSet(id,{status:'printed',printedAt:now,printN:n}).catch(()=>{}); t.status='printed'; t.printedAt=now; t.printN=n; }); window._shCtx=null; setTimeout(()=>{ try{ closeModal(); }catch(e){} _qcTab='arch'; qcDlg(true); },3000); }
+    return r; }; })();
+(function(){ const ov=vItems; vItems=function(){ ov.apply(this,arguments); const b=document.getElementById('sh_btn'); if(!b||document.getElementById('qc_btn')) return; const a=document.createElement('button'); a.id='qc_btn'; a.textContent='📋 جداول التسعير'; a.onclick=()=>qcDlg(); b.parentElement.appendChild(a); }; })();

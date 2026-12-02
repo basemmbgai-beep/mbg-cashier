@@ -50,9 +50,10 @@ async function fs(method,path,body,q){
   const t=await tok();const r=await fetch(`${FS()}/${path}${q?'?'+q:''}`,{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:body?JSON.stringify(body):undefined});
   if(r.status===404&&method==='GET')return null;
   if(!r.ok){const tx=await r.text().catch(()=>'');throw new Error(r.status===403?'لا صلاحية — تأكد من قواعد Firestore':tx.slice(0,140)||('HTTP '+r.status))}
-  return r.json()}
+  return method==='DELETE'?{}:r.json()}
 async function listAll(c){let out=[],pt='';for(let i=0;i<40;i++){const j=await fs('GET',c,null,'pageSize=300'+(pt?'&pageToken='+encodeURIComponent(pt):''));((j&&j.documents)||[]).forEach(d=>out.push(docOf(d)));pt=j&&j.nextPageToken;if(!pt)break}return out}
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+async function delDoc(p){await fs('DELETE',p)}
 async function putTask(t){t.id=t.id||newId();t.at=Date.now();t.who=S.who;const f={};for(const k in t)if(t[k]!==undefined)f[k]=enc(t[k]);await fs('PATCH','tasks/'+t.id,{fields:f});return t}
 /* ===== كتالوج المواد (تنسخه نسخة الكمبيوتر) ===== */
 let CAT=LS('cat')||[];
@@ -72,8 +73,8 @@ async function askAI(imgs,extra){
 async function scanBc(dataUrl){try{if(!('BarcodeDetector' in window))return '';const im=new Image();await new Promise(r=>{im.onload=r;im.src=dataUrl});const r=await new BarcodeDetector().detect(im);return r[0]?r[0].rawValue:''}catch(e){return ''}}
 /* ===== الشاشات ===== */
 const V=$('#m');let mode='',st={};
-function go(v){st=v==='home'?{}:st;({home,set:setScr,check:()=>flow('check'),count:()=>flow('count'),list:listScr})[v]();$('#back').style.display=v==='home'?'none':'';window.scrollTo(0,0)}
-function home(){$('#ttl').textContent='MBG رفوف';V.innerHTML=`<button class="big" onclick="go('check')">📷 فحص الرفوف والأسعار</button><button class="big b2" onclick="go('count')">📦 جرد المواد</button><button class="big b3" onclick="go('list')">🗂 قائمة ما أرسلته</button>
+function go(v){st=v==='home'?{}:st;camStop();({home,set:setScr,check:()=>flow('check'),count:()=>flow('count'),list:listScr,qs:qsList,qn:qNew,qsheet:qSheetView,qcam:qCam})[v]();$('#back').style.display=v==='home'?'none':'';window.scrollTo(0,0)}
+function home(){$('#ttl').textContent='MBG رفوف';V.innerHTML=`<button class="big" onclick="go('check')">📷 فحص الرفوف والأسعار</button><button class="big b2" onclick="go('count')">📦 جرد المواد</button><button class="big" style="background:#a4262c" onclick="go('qs')">⚡ تشييك أسعار سريع</button><button class="big b3" onclick="go('list')">🗂 قائمة ما أرسلته</button>
 <div class="muted" style="text-align:center">مواد محمّلة: ${CAT.length} • <a href="#" onclick="syncCat();return false">تحديث</a></div>`;}
 function setScr(){$('#ttl').textContent='الإعدادات';V.innerHTML=`<div class="card"><label>اسمك</label><input id="s_who" value="${esc(S.who)}">
 <label>Firebase Project ID (سحابة البرنامج)</label><input id="s_pid" value="${esc(S.pid)}" dir="ltr"><label>Firebase Web API Key</label><input id="s_key" value="${esc(S.key)}" dir="ltr">
@@ -126,5 +127,42 @@ async function sendReview(){const n=prompt('اسم المادة الجديد (ا
 function sendCount(){if(!st.q)return toast('اكتب الكمية');const t=base('count');t.qty=parseFloat(String(st.q).replace(',','.'));send(t,'حُفظ الجرد ✔')}
 async function listScr(){$('#ttl').textContent='ما أرسلته';V.innerHTML='<div class="card">⏳</div>';try{const a=(await listAll('tasks')).filter(t=>!S.who||t.who===S.who).sort((x,y)=>y.at-x.at).slice(0,60);const L={print:'طباعة',review:'مراجعة',count:'جرد'};
   V.innerHTML='<div class="card">'+(a.map(t=>`<div class="it"><span>${esc(t.itemName||t.newName||t.aiName||t.barcode||'؟')}<br><span class="muted">ح${esc(t.aisle)} / ر${esc(t.shelf)}${t.qty!=null?' • كمية '+t.qty:''}</span></span><span class="tag">${L[t.type]||t.type}${t.status==='done'?' ✔':''}</span></div>`).join('')||'لا شيء')+'</div>'}catch(e){V.innerHTML=`<div class="card" style="color:#b00">${esc(e.message)}</div>`}}
+
+/* ===== تشييك أسعار سريع: جداول + كاميرا ===== */
+let QS=null,QC={ok:0,bad:0},stream=null,qres=null;
+function camStop(){try{if(stream)stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null}
+async function putSheet(s){s.id=s.id||newId();const f={};for(const k in s)if(s[k]!==undefined)f[k]=enc(s[k]);await fs('PATCH','sheets/'+s.id,{fields:f});return s}
+async function qsList(){$('#ttl').textContent='جداول التسعير';V.innerHTML='<div class="card">⏳</div>';
+  try{const[sh,tk]=await Promise.all([listAll('sheets'),listAll('tasks')]);const q=tk.filter(t=>t.type==='qc');
+  sh.sort((a,b)=>b.at-a.at);
+  V.innerHTML='<button class="big" style="background:#a4262c" onclick="go(\'qn\')">➕ جدول تسعير جديد</button>'+(sh.map(x=>{const e=q.filter(t=>t.sheet===x.id);const nw=e.filter(t=>t.status!=='printed').length;return `<div class="card" onclick="openSheet('${x.id}')"><b>${esc(x.name)}</b> <span class="tag">${nw} بانتظار الطباعة</span><div class="muted">${esc(x.note||'')} ${x.aisle?'• ح'+esc(x.aisle):''} ${x.shelf?'• ر'+esc(x.shelf):''}</div><div class="muted">${esc(x.who||'')} • ${new Date(x.at).toLocaleString('ar')}</div></div>`}).join('')||'<div class="card muted">لا توجد جداول بعد</div>')}catch(e){V.innerHTML=`<div class="card" style="color:#b00">${esc(e.message)}</div>`}}
+function qNew(){$('#ttl').textContent='جدول جديد';V.innerHTML=`<div class="card"><label>اسم الجدول (مثال: مشروبات، مخللات، مفرزات)</label><input id="q_n"><label>الحارة</label><input id="q_a" value="${esc(S.aisle)}"><label>الرف</label><input id="q_s" value="${esc(S.shelf)}"><label>ملاحظة</label><textarea id="q_t" rows="2"></textarea><button class="p" onclick="qCreate()">ابدأ التصوير 📷</button></div>`}
+async function qCreate(){const n=$('#q_n').value.trim();if(!n)return toast('اكتب اسم الجدول');try{QS=await putSheet({name:n,aisle:$('#q_a').value.trim(),shelf:$('#q_s').value.trim(),note:$('#q_t').value.trim(),who:S.who,at:Date.now()});S.aisle=QS.aisle;S.shelf=QS.shelf;SV('cfg',S);QC={ok:0,bad:0};go('qcam')}catch(e){toast(e.message)}}
+async function openSheet(id){try{const a=await listAll('sheets');QS=a.find(x=>x.id===id);QC={ok:0,bad:0};go('qsheet')}catch(e){toast(e.message)}}
+async function qSheetView(){$('#ttl').textContent=QS.name;V.innerHTML='<div class="card">⏳</div>';try{const e=(await listAll('tasks')).filter(t=>t.type==='qc'&&t.sheet===QS.id).sort((a,b)=>b.at-a.at);const V2={mismatch:'غير مطابق',notfound:'غير موجود',noprice:'بدون سعر'};
+  V.innerHTML=`<button class="big" style="background:#a4262c" onclick="go('qcam')">📷 تابع التصوير</button><div class="card">`+(e.map(t=>`<div class="it"><span>${esc(t.itemName||t.barcode||'؟')}<br><span class="muted">رف ${t.tagPrice==null?'—':money(t.tagPrice)} / نظام ${t.sysPrice==null?'—':money(t.sysPrice)}</span></span><span><span class="tag" style="background:${t.status==='printed'?'#dfd':'#fdd'}">${t.status==='printed'?'طُبع ✔':V2[t.verdict]||''}</span> ${t.status!=='printed'?`<a href="#" onclick="qDel('${t.id}');return false">🗑</a>`:''}</span></div>`).join('')||'<span class="muted">لا أخطاء بعد</span>')+'</div>'}catch(x){V.innerHTML=`<div class="card" style="color:#b00">${esc(x.message)}</div>`}}
+async function qDel(id){try{await delDoc('tasks/'+id);qSheetView()}catch(e){toast(e.message)}}
+async function qCam(){$('#ttl').textContent=QS.name;qres=null;
+  V.innerHTML=`<div class="card"><video id="q_v" playsinline muted autoplay style="width:100%;border-radius:10px;background:#000;max-height:46vh"></video><div class="row"><button class="p" id="q_cap" onclick="qCapture()">📸 التقط بطاقة السعر</button></div><input id="q_file" type="file" accept="image/*" capture="environment" style="display:none" onchange="qFile(this)"><div class="sm muted" id="q_cnt"></div></div><div id="q_res"></div><button class="s" onclick="go('qsheet')">عرض الجدول (${esc(QS.name)})</button><button class="s" onclick="go('qs')">إنهاء</button>`;qCnt();
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}}});const v=$('#q_v');v.srcObject=stream;await v.play()}catch(e){$('#q_v').style.display='none';$('#q_cap').onclick=()=>$('#q_file').click();toast('الكاميرا المباشرة غير متاحة — استخدم زر التصوير')}}
+function qCnt(){const e=$('#q_cnt');if(e)e.textContent=`✔ مطابق ${QC.ok}   ✖ أخطاء ${QC.bad}`}
+function qFile(inp){const f=inp.files[0];if(f)readImg(f,1200).then(qProcess);inp.value=''}
+async function qCapture(){const v=$('#q_v');if(!v||!v.videoWidth)return $('#q_file').click();const c=document.createElement('canvas');const k=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight));c.width=v.videoWidth*k;c.height=v.videoHeight*k;c.getContext('2d').drawImage(v,0,0,c.width,c.height);qProcess(c.toDataURL('image/jpeg',.75))}
+async function qProcess(img){qres={img,bc:'',price:null,busy:true};qDrawRes();
+  qres.bc=await scanBc(img);let ai=null;if(S.ai){try{ai=await askAI([img],'الصورة بطاقة سعر رف. اقرأ الباركود والسعر الكبير.')}catch(e){toast(e.message)}}
+  if(ai){qres.ai=ai;if(!qres.bc)qres.bc=normBc(ai.tag_barcode||ai.barcode);qres.price=ai.tag_price==null?null:Number(ai.tag_price)}
+  qres.busy=false;qLookup();qDrawRes()}
+function qLookup(){const r=qres;r.it=findBc(r.bc)||(r.ai&&findName(r.ai.tag_name||r.ai.name)[0])||null;
+  if(r.price==null||isNaN(r.price))r.v={k:'noprice',c:'none',t:'لا يوجد سعر على البطاقة'};
+  else if(!r.it)r.v={k:'notfound',c:'none',t:'المادة غير موجودة بالنظام'};
+  else if(Math.abs(Number(r.it.price)-r.price)<0.005)r.v={k:'ok',c:'ok',t:'السعر مطابق ✔'};
+  else r.v={k:'mismatch',c:'bad',t:'غير مطابق — الرف '+money(r.price)+' / النظام '+money(r.it.price)}}
+function qDrawRes(){const r=qres,e=$('#q_res');if(!e)return;if(!r){e.innerHTML='';return}
+  if(r.busy){e.innerHTML='<div class="card">⏳ جاري القراءة…</div>';return}
+  e.innerHTML=`<div class="card"><img class="ph" src="${r.img}" style="max-height:110px"><div class="row"><div><label>الباركود</label><input id="q_bc" dir="ltr" inputmode="numeric" value="${esc(r.bc||'')}" oninput="qEdit()"></div><div><label>السعر على البطاقة</label><input id="q_pr" inputmode="decimal" value="${r.price==null?'':r.price}" oninput="qEdit()"></div></div>${r.it?`<div class="it"><b>${esc(r.it.name)}</b><span>${money(r.it.price)}</span></div>`:''}<div class="res ${r.v.c}" id="q_vd">${r.v.t}</div><div class="row"><button class="p" onclick="qNext()">التالي ▶</button><button class="s" onclick="qres=null;qDrawRes()">إلغاء</button></div></div>`}
+function qEdit(){const r=qres;r.bc=normBc($('#q_bc').value);const p=$('#q_pr').value.replace(',','.');r.price=p===''?null:parseFloat(p);qLookup();const d=$('#q_vd');d.className='res '+r.v.c;d.textContent=r.v.t}
+async function qNext(){const r=qres;if(r.v.k==='ok'){QC.ok++;qres=null;qDrawRes();qCnt();return}
+  try{await putTask({type:'qc',sheet:QS.id,sheetName:QS.name,item:r.it?r.it.id:'',itemName:r.it?r.it.name:(r.ai&&(r.ai.tag_name||r.ai.name))||'',barcode:r.bc,tagPrice:r.price,sysPrice:r.it?Number(r.it.price):null,verdict:r.v.k,aisle:QS.aisle||S.aisle,shelf:QS.shelf||S.shelf,photo:await shrink(r.img,260),status:'new'});QC.bad++;qres=null;qDrawRes();qCnt();toast('أُضيف للجدول ✔')}catch(e){toast(e.message)}}
+function shrink(d,max){return new Promise(res=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.6))};im.onerror=()=>res('');im.src=d})}
 home();if(S.pid&&S.key)syncCat(true);
 </script></body></html>
