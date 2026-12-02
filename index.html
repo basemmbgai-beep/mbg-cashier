@@ -838,8 +838,11 @@ function cashierResume(){ if(!db.held.length) posToast('لا توجد فواتي
 function resumeHeld(i){ if(cart.length) return posToast('أنهِ الفاتورة الحالية أو علّقها أولاً'); const h=db.held.splice(i,1)[0]; doneSale=null; cart=h.cart; cDiscount=num(h.discount); cDiscPct=0; cCust=h.cust||''; sel=cart.length-1; save(); custUpd(); cartRender(); heldRender(); }
 function delHeld(i){ if(!confirm('حذف هذه الفاتورة المعلّقة؟')) return; db.held.splice(i,1); save(); heldRender(); }
 /* ===== الدفع ===== */
-const round05=x=>Math.round(x*20+1e-9)/20;
-const roundOn=()=>String(db.settings.roundCash)!=='0';
+const RND_DEF={'€':0.05,'$':0,'£':0,'₺':0,'ل.س':0,'ل.س قديمة':0,'ج.م':0};
+const roundStep=()=>{ const st=db.settings, m=st.roundMode||(String(st.roundCash)==='0'?'off':'auto'); if(m==='off') return 0; const tb=Object.assign({},RND_DEF,st.roundTbl||{}); const v=num(tb[st.currency||'€']); return m==='on'?(v>0?v:0.05):(v>0?v:0); };
+const round05=x=>{ const p=roundStep()||0.05; return Math.round(x/p+1e-9)*p; };
+const roundOn=()=>roundStep()>0;
+const roundAll=()=>roundOn()&&db.settings.roundScope==='all';
 const payRem=()=>r2(pay.total+pay.round-pay.list.reduce((a,p)=>a+p.amt,0));
 function payStart(){
   if(!cart.length) return posToast('الفاتورة فارغة'); if(!openShift()) return shiftOpen();
@@ -847,10 +850,10 @@ function payStart(){
   modal('الدفع','<div id="paydlg"></div>',[{t:'إلغاء الدفع',fn:()=>{pay=null;}}]); payRender();
 }
 function payRender(){
-  const R=payRem(), Rr=roundOn()?r2(round05(R)):R, notes=[5,10,20,50,100,200];
+  const R=payRem(), Rr=roundOn()?r2(round05(R)):R, RR=roundAll()?Rr:R, notes=[5,10,20,50,100,200];
   $('#paydlg').innerHTML=`<div style="min-width:420px"><div style="font-size:14px">المطلوب</div><div class="big-total">${fmt(pay.total)}${cur()}</div>
    ${pay.list.map(p=>`<div>${esc(p.m)}: <b>${fmt(p.amt)}</b></div>`).join('')}${pay.round?`<div>تقريب: ${fmt(pay.round)}</div>`:''}
-   <div style="font-size:14px;margin-top:6px">المتبقي</div><div class="big-total" style="font-size:42px">${fmt(Rr)}${cur()}</div>
+   <div style="font-size:14px;margin-top:6px">المتبقي${roundOn()&&Math.abs(Rr-R)>0.004?` (قبل التقريب ${fmt(R)} — ${Rr<R?'خصم':'إضافة'} ${fmt(Math.abs(Rr-R))})`:''}</div><div class="big-total" style="font-size:42px">${fmt(RR)}${cur()}</div>${roundOn()&&!roundAll()&&Math.abs(Rr-R)>0.004?`<div class="muted">نقداً بعد التقريب: <b>${fmt(Rr)}</b></div>`:''}
    <label class="f"><span>مبلغ مخصّص (اتركه فارغاً = بالضبط)</span><input id="payamt" style="font-size:22px;direction:ltr" inputmode="decimal"></label>
    <div class="bar"><button class="big grow" onclick="payCash(null)">نقداً — بالضبط (${fmt(Rr)})</button><button class="big grow" onclick="payCash('in')">نقداً — المبلغ المكتوب</button></div>
    <div class="bar">${notes.map(n=>`<button class="grow" style="font-size:18px;min-height:46px" onclick="payCash(${n})">${n}</button>`).join('')}</div>
@@ -869,7 +872,7 @@ function payCard(){ const R=payRem(); const v=val('payamt').trim(); let t=v?num(
 function payDebt(){ if(!cCust) return; payFinish(0,true); }
 function payQuick(m){
   if(!cart.length) return posToast('الفاتورة فارغة'); if(!openShift()) return shiftOpen();
-  const tc=calc(cart,curDisc()); pay={total:tc.total,list:[{m,amt:tc.total}],round:0,tender:0,tc}; payFinish(0);
+  const tc=calc(cart,curDisc()); let a=tc.total, rd=0; if(roundOn()&&(m==='نقداً'||roundAll())&&tc.total>0){ a=r2(round05(tc.total)); rd=r2(a-tc.total); } pay={total:tc.total,list:[{m,amt:a}],round:rd,tender:a,tc}; payFinish(0);
 }
 function payFinish(change,debt){
   const tc=pay.tc, sh=openShift(), applied=r2(pay.list.reduce((a,p)=>a+p.amt,0)), full=applied>=r2(tc.total+pay.round)-0.004;
@@ -1368,7 +1371,7 @@ function vSettings(){ const s=db.settings, a=db.account||{};
    <span>اللوغو</span>${imgBox(s.logo,'logo')}
    <p class="muted">الحساب: ${esc(a.email||'')} — الخطة: ${esc(a.plan||'—')}</p></div></div>
    <div style="width:520px"><div class="box"><h3>الميزان وملصقات الباركود</h3>
-   ${fld('roundCash','تقريب النقد لأقرب 0.05 (1 = نعم، 0 = لا)')}${fld('labelW','ملصق الرف: العرض مم (Citizen CL-S621II)')}${fld('labelH','ملصق الرف: الطول مم')}${fld('scalePrefix','بادئة ملصق الميزان (مثل 20)')}${fld('scalePluLen','عدد خانات رمز المادة PLU (عادة 5)')}
+   <button class="big" type="button" onclick="roundDlg()">⚖ تقريب المبلغ الإجمالي (0.05)</button>${fld('labelW','ملصق الرف: العرض مم (Citizen CL-S621II)')}${fld('labelH','ملصق الرف: الطول مم')}${fld('scalePrefix','بادئة ملصق الميزان (مثل 20)')}${fld('scalePluLen','عدد خانات رمز المادة PLU (عادة 5)')}
    <label class="f"><span>القيمة داخل الملصق</span><select id="s_scaleMode"><option value="weight" ${s.scaleMode!=='price'?'selected':''}>وزن بالغرام</option><option value="price" ${s.scaleMode==='price'?'selected':''}>سعر (قرش/سنت)</option></select></label>
    ${fld('scaleBaud','سرعة منفذ الميزان Baud (للربط المباشر)')}</div>
    <div class="box"><h3>الضريبة والصلاحية</h3><label class="f"><span>تحديد الضريبة المضافة</span><select id="s_vatSrc" onchange="vatSrcCh()"><option value="item" ${vsrc==='item'?'selected':''}>حسب ضريبة كل مادة</option><option value="0" ${vsrc==='0'?'selected':''}>0% — بدون ضريبة</option><option value="9" ${vsrc==='9'?'selected':''}>9%</option><option value="21" ${vsrc==='21'?'selected':''}>21%</option><option value="manual" ${vsrc==='manual'?'selected':''}>كتابة نسبة يدوياً…</option></select></label><label class="f"><span id="s_vatLbl">النسبة % (للمواد التي بلا ضريبة خاصة)</span><input id="s_vatRate" value="${esc(s.vatRate)}" ${vsrc==='0'||vsrc==='9'||vsrc==='21'?'disabled':''}></label><label class="f"><span>الأسعار</span><select id="s_vatMode"><option value="incl" ${s.vatMode!=='excl'?'selected':''}>شاملة الضريبة</option><option value="excl" ${s.vatMode==='excl'?'selected':''}>غير شاملة (تُضاف عند البيع)</option></select></label>${fld('expiryDays','تنبيه الصلاحية قبل (أيام)')}</div>
@@ -1377,7 +1380,7 @@ function vSettings(){ const s=db.settings, a=db.account||{};
    <div class="box" style="max-width:520px"><h3>نسخ احتياطي</h3><div class="bar"><button onclick="backup()">تنزيل نسخة احتياطية</button><label>استرجاع: <input type="file" accept=".json" onchange="restore(this.files[0])"></label></div>
    <p class="muted">${window.api?'البيانات محفوظة تلقائياً في مجلد MBG-Data بجانب البرنامج.':'وضع المتصفح: البيانات محفوظة في المتصفح.'}</p></div>`; }
 function vatSrcCh(){ const v=val('s_vatSrc'), i=document.getElementById('s_vatRate'); if(['0','9','21'].includes(v)){ i.value=v; i.disabled=true; } else { i.disabled=false; if(v==='manual') i.focus(); } }
-function saveSettings(){ ['company','taxNo','phone','address','postcode','city','country','currency','footer','labelW','labelH','roundCash','scalePrefix','scalePluLen','scaleBaud','vatRate','expiryDays'].forEach(k=>db.settings[k]=val('s_'+k)); db.settings.scaleMode=val('s_scaleMode'); db.settings.vatMode=val('s_vatMode'); { const v=val('s_vatSrc'); db.settings.vatFixed=v==='item'?'':num(val('s_vatRate')); if(v!=='item') db.settings.vatRate=num(val('s_vatRate')); } db.settings.logo=window._img; save(); renderTop(); alert('تم الحفظ'); }
+function saveSettings(){ ['company','taxNo','phone','address','postcode','city','country','currency','footer','labelW','labelH','scalePrefix','scalePluLen','scaleBaud','vatRate','expiryDays'].forEach(k=>db.settings[k]=val('s_'+k)); db.settings.scaleMode=val('s_scaleMode'); db.settings.vatMode=val('s_vatMode'); { const v=val('s_vatSrc'); db.settings.vatFixed=v==='item'?'':num(val('s_vatRate')); if(v!=='item') db.settings.vatRate=num(val('s_vatRate')); } db.settings.logo=window._img; save(); renderTop(); alert('تم الحفظ'); }
 function backup(){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'})); a.download='MBG-backup-'+today()+'.json'; a.click(); }
 function restore(f){ if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d.items) throw 0; if(!confirm('سيتم استبدال كل البيانات الحالية. متابعة؟')) return; db=Object.assign(defaults(),d); save(); alert('تم الاسترجاع'); nav('cashier'); }catch(e){ alert('ملف غير صالح'); } }; r.readAsText(f); }
 
