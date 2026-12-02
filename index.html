@@ -847,7 +847,7 @@ const payRem=()=>r2(pay.total+pay.round-pay.list.reduce((a,p)=>a+p.amt,0));
 function payStart(){
   if(!cart.length) return posToast('الفاتورة فارغة'); if(!openShift()) return shiftOpen();
   const tc=calc(cart,curDisc()); pay={total:tc.total,list:[],round:0,tender:0,tc};
-  modal('الدفع','<div id="paydlg"></div>',[{t:'إلغاء الدفع',fn:()=>{pay=null;}}]); payRender();
+  payScr();
 }
 function payRender(){
   const R=payRem(), Rr=roundOn()?r2(round05(R)):R, RR=roundAll()?Rr:R, notes=[5,10,20,50,100,200];
@@ -880,7 +880,7 @@ function payFinish(change,debt){
   const ms=[...new Set(pay.list.map(p=>p.m))];
   const sale={id:uid(),no:db.settings.nextSale++,date:today(),time:nowStr(),customerId:cCust||'',wh:cu.wh,shiftId:sh.id,cashier:cu.name,cashierId:cu.id,
     lines:cart.map(l=>({...l,sum:lineTotal(l),off:lineOffer(l)||undefined,cl:undefined})),discount:tc.disc,vat:tc.vat,total:tc.total,paid:full?tc.total:applied,
-    retOfs:[...new Set(cart.filter(l=>l.retOf).map(l=>l.retOf))],isReturn:cart.some(l=>l.qty<0),method:ms.length===1?ms[0]:(ms.length?'مختلط':(tc.total===0?'نقداً':'آجل')),payments:pay.list.map(p=>({...p})),round:r2(pay.round),change:r2(change)};
+    retOfs:[...new Set(cart.filter(l=>l.retOf).map(l=>l.retOf))],isReturn:cart.some(l=>l.qty<0),method:ms.length===1?ms[0]:(ms.length?'مختلط':(tc.total===0?'نقداً':'آجل')),payments:pay.list.map(p=>({...p})),round:r2(pay.round),change:r2(change),tender:r2(pay.tender||0)};
   saleStockOut(sale); db.sales.push(sale); save();
   doneSale=sale; doneChange=r2(change); cart=[]; cDiscount=0; cDiscPct=0; sel=-1; cCust=''; pay=null; closeModal();
   if(db.settings.autoPrint!==false) printSale(sale,'receipt',doneChange);
@@ -1079,7 +1079,7 @@ function printSale(s,mode,change,lang){
    <table class="vt"><tr><th>${T.rate}</th><th>${T.net}</th><th>${T.vatv}</th></tr>${vb.map(v=>`<tr><td>${v.r}%</td><td>${fmt(v.net)}</td><td>${fmt(v.vat)}</td></tr>`).join('')}</table><hr>
    ${pays.map(p=>`<div class="rr"><span>${mn(p.m)}</span><span>${fmt(p.amt)}</span></div>`).join('')}
    ${s.round?`<div class="rr"><span>${T.round}</span><span>${fmt(s.round)}</span></div>`:''}
-   ${change>0?`<div class="rr"><b>${T.change}</b><b>${fmt(change)}</b></div>`:''}
+   ${(change>0?change:num(s.change))>0?`${s.tender>0?`<div class="rr"><span>${T.cash}</span><span>${fmt(s.tender)}</span></div>`:''}<div class="rr"><b>${T.change}</b><b>${fmt(change>0?change:num(s.change))}</b></div>`:''}
    ${rest>0.004?`<div class="rr"><span>${T.debt}</span><span>${fmt(rest)}</span></div>`:''}<hr>
    ${s.cashier?`<div class="center">${T.by}: ${esc(s.cashier)}</div>`:''}
    <div class="center">${(lang!=='ar'&&/[؀-ۿ]/.test(st.footer||''))||!st.footer?T.thanks:esc(st.footer)}</div><div class="center" style="margin-top:6px">${code128svg(invCode(s))}<br><b>${invCode(s)}</b></div>`;

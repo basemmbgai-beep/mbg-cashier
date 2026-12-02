@@ -1571,3 +1571,73 @@ function loyGift(){ if(!loyCust) return posToast('امسح QR الزبون أو�
      const g={id:L.id,name:L.name,n,why,by:(cu&&cu.name)||'',time:nowStr()}; (db.loyGifts=db.loyGifts||[]).push(g); (L.gifts=L.gifts||[]).push({n,why});
      if(L.done){ L.after+=n; if(doneSale&&doneSale.loy){ doneSale.loy.after=L.after; (doneSale.loy.gifts=doneSale.loy.gifts||[]).push({n,why}); } } else L.points+=n;
      if(loyCfg().write) (db.loyQ=db.loyQ||[]).push({sale:'gift',id:L.id,n}); save(); loyFlush(); try{ custUpdate(); }catch(e){} posToast('🎁 +'+n+' — '+L.name); }},{t:'إلغاء'}]); }
+
+/* ===== شاشة الدفع مثل الكاشير الهولندي: Contant / PIN + أوراق وقطع العملة كأزرار + الباقي ===== */
+const DEN_DEF={'€':{c:[.05,.1,.2,.5,1,2],n:[5,10,20,50,100,200]},'$':{c:[.01,.05,.1,.25,1],n:[1,5,10,20,50,100]},'£':{c:[.05,.1,.2,.5,1,2],n:[5,10,20,50]},'₺':{c:[.25,.5,1,5],n:[5,10,20,50,100,200]},'ل.س':{c:[],n:[10,50,100,200,500]},'ل.س قديمة':{c:[],n:[50,100,200,500,1000,2000,5000]},'ج.م':{c:[.25,.5,1],n:[5,10,20,50,100,200]}};
+const PAY_T={
+ nl:{pick:'Kies biljet & munt',with:'Klant betaalt met',chg:'Wisselgeld',cash:'Contant',pin:'PIN',reset:'Annuleren',back:'Terug naar kassa',fin:'Afrekenen & Volgende klant',debt:'Op rekening',due:'Te betalen',rest:'Restant',recv:'Ontvangen',ret:'Terug aan klant',tot:'Totaal'},
+ en:{pick:'Pick notes & coins',with:'Customer pays with',chg:'Change',cash:'Cash',pin:'Card',reset:'Reset',back:'Back to till',fin:'Checkout & Next customer',debt:'On account',due:'To pay',rest:'Remaining',recv:'Received',ret:'Give back',tot:'Total'},
+ ar:{pick:'اختر الورقة أو القطعة',with:'الزبون دفع بـ',chg:'الباقي للزبون',cash:'نقداً',pin:'بطاقة PIN',reset:'مسح',back:'رجوع للكاشير',fin:'إنهاء ← الزبون التالي',debt:'تسجيل دَين',due:'المطلوب',rest:'المتبقي',recv:'المستلم',ret:'يُرجَع للزبون',tot:'المجموع'}};
+const payT=()=>PAY_T[curL()]||PAY_T.nl;
+const payDens=()=>Object.assign({},DEN_DEF[db.settings.currency||'€']||DEN_DEF['€'],(db.settings.denoms||{})[db.settings.currency||'€']||{});
+const denLbl=v=>{ const c=db.settings.currency||'€'; return v<1?(Math.round(v*100)+(c==='€'||c==='$'?'c':c==='£'?'p':'')):String(v); };
+const COIN_C={.01:['#c77d4b','#8a4f2a'],.05:['#c77d4b','#8a4f2a'],.1:['#e0b24a','#a8801f'],.2:['#e0b24a','#a8801f'],.25:['#cfd3d8','#8b9097'],.5:['#e0b24a','#a8801f']};
+function coinSvg(v){ const bi=v>=1&&v<=2&&(db.settings.currency||'€')!=='$'&&(db.settings.currency||'€')!=='ل.س'&&(db.settings.currency||'€')!=='₺'||(v>=1&&(db.settings.currency||'€')==='£'&&v===2); const c=COIN_C[v]||['#d9dde1','#8b9097'], t=denLbl(v);
+  return `<svg viewBox="0 0 100 100" width="62" height="62"><circle cx="50" cy="50" r="46" fill="${bi?'#e0b24a':c[0]}" stroke="${c[1]}" stroke-width="4"/>${bi?`<circle cx="50" cy="50" r="31" fill="#d9dde1" stroke="${c[1]}" stroke-width="3"/>`:`<circle cx="50" cy="50" r="38" fill="none" stroke="${c[1]}" stroke-width="2" stroke-dasharray="3 3"/>`}<text x="50" y="${t.length>3?60:63}" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="${t.length>3?26:t.length>2?30:36}" fill="#3a3f45">${esc(t)}</text></svg>`; }
+const NOTE_C={5:['#c9ccd1','#7d8590'],10:['#f4a6a6','#c25555'],20:['#9db8f0','#4a6fc2'],50:['#f6bd7a','#c9771e'],100:['#a8d6a0','#4c9a41'],200:['#e6cf7d','#b08d1f']};
+function noteSvg(v,i){ const pal=NOTE_C[v]||[['#cde7d4','#5aa06e'],['#d6cdf0','#6b58b5'],['#f0d3cd','#b5614f'],['#f0e6b9','#a39331'],['#c9e3f0','#4f88a8'],['#e6c9f0','#9a4fb5'],['#d7d7d7','#777']][i%7], t=String(v);
+  return `<svg viewBox="0 0 160 84" width="124" height="65"><rect x="2" y="2" width="156" height="80" rx="5" fill="${pal[0]}" stroke="${pal[1]}" stroke-width="3"/><rect x="10" y="10" width="140" height="64" rx="3" fill="none" stroke="${pal[1]}" stroke-width="1.2" stroke-dasharray="4 3"/><circle cx="125" cy="42" r="18" fill="none" stroke="${pal[1]}" stroke-width="2"/><text x="54" y="56" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="${t.length>3?34:t.length>2?42:52}" fill="${pal[1]}">${esc(t)}</text><text x="12" y="22" font-size="11" font-family="Arial" fill="${pal[1]}">${esc((db.settings.currency||'€'))}</text></svg>`; }
+let P=null;
+function payCalc(){ const T=pay.total, cardA=Math.min(Math.max(0,num(P.card)),T), Rc=r2(T-cardA), Rcr=(roundOn()&&Rc>0.004)?r2(round05(Rc)):Rc, cashT=num(P.cash);
+  const done=Rc<=0.004?true:cashT>=Rcr-0.001, change=(Rc>0.004&&done)?r2(cashT-Rcr):0, rest=done?0:r2(Rcr-cashT);
+  return {T,cardA,Rc,Rcr,cashT,done,change,rest}; }
+function payScr(){ P={cash:'',card:'',tape:{}}; const ov=document.createElement('div'); ov.id='payov'; document.body.appendChild(ov); payDraw(true); }
+function payClose(){ const o=document.getElementById('payov'); if(o) o.remove(); P=null; window.payLive=null; try{ custUpdate(); }catch(e){} }
+function payDraw(first){ const o=document.getElementById('payov'); if(!o||!P) return; const T=payT(), K=payCalc(), D=payDens(), cs=cur();
+  const keep=document.activeElement&&document.activeElement.id, sel=document.activeElement&&document.activeElement.selectionStart;
+  const tape=Object.entries(P.tape).filter(([,n])=>n>0).sort((a,b)=>b[0]-a[0]);
+  const fmtv=x=>fmt(r2(x));
+  const brk=(amt)=>{ const all=[...D.n,...D.c].sort((a,b)=>b-a); const out=[]; let r=Math.round(amt*100); for(const v of all){ const vv=Math.round(v*100); const k=Math.floor(r/vv); if(k>0){ out.push([v,k]); r-=k*vv; } } return out; };
+  const mini=(v)=>D.n.includes(v)?noteSvg(v,D.n.indexOf(v)).replace('width="124" height="65"','width="62" height="33"'):coinSvg(v).replace('width="62" height="62"','width="34" height="34"');
+  o.innerHTML=`<style>
+   #payov{position:fixed;inset:0;z-index:97;background:#2f3b57;color:#fff;display:flex;flex-direction:column;font-family:Verdana,Tahoma,Arial,sans-serif;direction:ltr}
+   #payov .ptop{display:flex;justify-content:space-between;align-items:center;padding:8px 18px;background:#f4ece4;color:#222;font-size:15px}#payov .ptop b{font-size:22px}
+   #payov .pmid{flex:1;display:flex;gap:14px;padding:14px;min-height:0}
+   #payov .meth{width:330px;display:flex;flex-direction:column;gap:12px}
+   #payov .mrow{display:flex;gap:8px;align-items:stretch}#payov .mb{flex:1;background:#ece5da;color:#222;border:2px solid #b9ae9d;border-radius:8px;font-size:22px;padding:18px 12px;text-align:left;cursor:pointer}#payov .mb.on{outline:4px solid #5b97e8}
+   #payov .mi{width:150px;background:#f4ece4;border-radius:6px;display:flex;align-items:center;padding:0 6px}#payov .mi input{width:100%;border:0;background:transparent;font-size:22px;text-align:right;color:#222;direction:ltr;outline:none}#payov .mi span{color:#d33;cursor:pointer;padding:0 4px}
+   #payov .pick{flex:1;display:flex;flex-direction:column;min-width:0}#payov .pick h4,#payov .rt h4{margin:0 0 6px;font-weight:normal;color:#fff;font-size:17px}
+   #payov .den{flex:1;display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-content:start;overflow:auto}
+   #payov .den button{background:none;border:0;padding:2px;cursor:pointer;justify-self:start;border-radius:8px}#payov .den button:active{background:#ffffff33;transform:scale(.96)}
+   #payov .rt{width:290px;display:flex;flex-direction:column;gap:12px}#payov .pbox{background:#26314a;border-radius:8px;padding:8px;min-height:90px}
+   #payov .tp{display:flex;flex-wrap:wrap;gap:6px}#payov .tp button{background:#f4ece4;border:0;border-radius:6px;padding:2px 6px;color:#222;font-size:15px;display:flex;align-items:center;gap:4px;cursor:pointer}
+   #payov .pbig{font-size:34px;font-weight:bold}#payov .pg_{color:#7dffa0}#payov .pr_{color:#ffb4b4}
+   #payov .pbot{display:flex;gap:10px;padding:10px 14px;background:#2f3b57}#payov .pbot button{flex:1;min-height:76px;background:#ece5da;color:#222;border:2px solid #b9ae9d;border-radius:8px;font-size:21px;cursor:pointer}#payov .pbot button.fin{flex:1.3}#payov .pbot button:disabled{opacity:.45}#payov .pbot button.sm{flex:.5;font-size:17px}
+  </style>
+  <div class="ptop"><span>${esc(db.settings.company||'')} · ${esc(cu?cu.name:'')}</span><span>${T.tot}: <b>${fmtv(K.T)}${cs}</b></span></div>
+  <div class="pmid"><div class="meth">
+    <div class="mrow"><button class="mb ${P.f==='card'?'':'on'}" onclick="payMeth('cash')">💶 ${T.cash}</button><div class="mi"><input id="pc_cash" inputmode="decimal" value="${P.cash===''?'':esc(String(P.cash))}" oninput="payType('cash',this.value)" onfocus="P.f='cash'"><span onclick="payClr('cash')">✕</span></div></div>
+    <div class="mrow"><button class="mb ${P.f==='card'?'on':''}" onclick="payMeth('card')">💳 ${T.pin}</button><div class="mi"><input id="pc_card" inputmode="decimal" value="${P.card===''?'':esc(String(P.card))}" oninput="payType('card',this.value)" onfocus="P.f='card'"><span onclick="payClr('card')">✕</span></div></div>
+    <div class="pbox"><div>${T.due}: <b>${fmtv(K.T)}${cs}</b></div>${K.cardA>0?`<div>${T.pin}: ${fmtv(K.cardA)}</div>`:''}${K.Rc>0.004&&Math.abs(K.Rcr-K.Rc)>0.004?`<div class="muted" style="color:#cdd">${T.cash} (${Math.abs(K.Rcr-K.Rc)>0?(K.Rcr<K.Rc?'−':'+')+fmtv(Math.abs(K.Rcr-K.Rc)):''}): <b>${fmtv(K.Rcr)}</b></div>`:''}${K.done?'':`<div class="pr_">${T.rest}: <b>${fmtv(K.rest)}${cs}</b></div>`}</div>
+    ${cCust&&!K.done?`<button class="mb" style="font-size:16px;padding:10px" onclick="payDebtScr()">📒 ${T.debt}</button>`:''}</div>
+   <div class="pick"><h4>${T.pick}</h4><div class="den">${(()=>{ const r=[],m=Math.max(D.c.length,D.n.length); for(let i=0;i<m;i++){ r.push(D.c[i]!=null?`<button onclick="payDen(${D.c[i]})">${coinSvg(D.c[i])}</button>`:'<span></span>',D.n[i]!=null?`<button onclick="payDen(${D.n[i]})">${noteSvg(D.n[i],i)}</button>`:'<span></span>'); } return r.join(''); })()}</div></div>
+   <div class="rt"><div><h4>${T.with}</h4><div class="pbox"><div class="tp">${tape.map(([v,n])=>`<button onclick="payDen(${v},-1)">${mini(+v)} ×${n}</button>`).join('')}</div><div class="pbig" style="margin-top:6px">${P.cash!==''?fmtv(num(P.cash)):''}</div></div></div>
+    <div><h4>${T.chg}</h4><div class="pbox"><div class="pbig ${K.change>0?'pg_':''}">${K.change>0?fmtv(K.change)+cs:'0,00'}</div><div class="tp" style="margin-top:6px">${K.change>0?brk(K.change).map(([v,n])=>`<span style="display:flex;align-items:center;gap:3px;background:#ffffff22;border-radius:6px;padding:2px 6px">${mini(v)} ×${n}</span>`).join(''):''}</div></div></div></div></div>
+  <div class="pbot"><button class="sm" onclick="payReset()">${T.reset}</button><button onclick="payClose()">⟵ ${T.back}</button><button class="fin" id="pc_fin" ${K.done?'':'disabled'} onclick="payFin()">✓ ${T.fin}</button></div>`;
+  window.payLive={total:K.T,cash:K.cashT,card:K.cardA,change:K.change,rest:K.rest,done:K.done}; try{ custUpdate(); }catch(e){}
+  if(keep==='pc_cash'||keep==='pc_card'){ const e=document.getElementById(keep); if(e){ e.focus(); try{ e.setSelectionRange(sel,sel); }catch(x){} } } else if(first){ const e=document.getElementById('pc_cash'); if(e) e.focus(); }
+}
+function payType(w,v){ v=String(v).replace(',','.'); P[w]=v.trim(); if(w==='cash') P.tape={}; payDraw(); }
+function payClr(w){ P[w]=''; if(w==='cash') P.tape={}; payDraw(true); }
+function payReset(){ P.cash=''; P.card=''; P.tape={}; payDraw(true); }
+function payDen(v,d){ d=d||1; const n=(P.tape[v]||0)+d; if(n<0) return; P.tape[v]=n; P.cash=String(r2(num(P.cash)+d*v)); if(num(P.cash)<=0.0001) P.cash=''; payDraw(); try{ beep(true); }catch(e){} }
+function payMeth(m){ const K=payCalc(); P.f=m; if(m==='card'){ const rest=r2(K.T-Math.min(K.cashT,K.T)); P.card=String(rest>0?rest:K.T); if(K.cashT>=K.T-0.004&&K.cashT>0){ /* دفع نقدي كامل: لا شي للبطاقة */ P.card=''; } }
+  else { if(P.cash===''||num(P.cash)<=0){ P.cash=String(K.cardA>0?(roundOn()?r2(round05(K.T-K.cardA)):r2(K.T-K.cardA)):(roundOn()?r2(round05(K.T)):K.T)); } }
+  payDraw(); }
+function payFin(){ const K=payCalc(); if(!K.done) return; const list=[]; if(K.cardA>0.004) list.push({m:'بطاقة',amt:K.cardA}); if(K.Rcr>0.004) list.push({m:'نقداً',amt:K.Rcr});
+  pay.list=list; pay.round=r2(K.Rcr-K.Rc); pay.tender=K.Rc>0.004?K.cashT:0; const ch=K.change; payClose(); payFinish(ch); }
+function payDebtScr(){ const K=payCalc(); const list=[]; if(K.cardA>0.004) list.push({m:'بطاقة',amt:K.cardA}); const c=Math.min(K.cashT,K.Rcr); if(c>0.004) list.push({m:'نقداً',amt:c}); pay.list=list; pay.round=0; pay.tender=K.cashT; payClose(); payFinish(0,true); }
+document.addEventListener('keydown',e=>{ if(!P||!document.getElementById('payov')) return; if(e.key==='Enter'){ e.preventDefault(); e.stopPropagation(); const K=payCalc(); if(K.done) payFin(); } else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); payClose(); } },true);
+/* شاشة الزبون أثناء الدفع: المبلغ، المستلم، الباقي */
+(function(){ const o=custUpdate; custUpdate=function(){ o(); if(!_cw||_cw.closed||!window.payLive) return; const d=_cw.document, big=d.getElementById('big'); if(!big) return; const L=window.payLive, c=cur();
+  big.innerHTML=`<div id="bq">Totaal</div><div id="bn">${fmt(L.total)}${c}</div>${L.cash>0?`<div id="bq" style="margin-top:14px">Ontvangen contant: ${fmt(L.cash)}</div>`:''}${L.card>0?`<div id="bq">PIN: ${fmt(L.card)}</div>`:''}${L.change>0?`<div id="bq" style="margin-top:12px">Wisselgeld</div><div id="bp">${fmt(L.change)}${c}</div>`:(L.done?'':`<div id="bq" style="margin-top:12px;color:#ffb4b4">Restant: ${fmt(L.rest)}${c}</div>`)}`; }; })();
