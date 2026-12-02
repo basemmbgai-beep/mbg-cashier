@@ -1573,7 +1573,7 @@ function loyGift(){ if(!loyCust) return posToast('امسح QR الزبون أو�
      if(loyCfg().write) (db.loyQ=db.loyQ||[]).push({sale:'gift',id:L.id,n}); save(); loyFlush(); try{ custUpdate(); }catch(e){} posToast('🎁 +'+n+' — '+L.name); }},{t:'إلغاء'}]); }
 
 /* ===== شاشة الدفع مثل الكاشير الهولندي: Contant / PIN + أوراق وقطع العملة كأزرار + الباقي ===== */
-const DEN_DEF={'€':{c:[.05,.1,.2,.5,1,2],n:[5,10,20,50,100,200]},'$':{c:[.01,.05,.1,.25,.5],n:[1,2,5,10,20,50,100]},'£':{c:[.05,.1,.2,.5,1,2],n:[5,10,20,50]},'₺':{c:[.25,.5,1,5],n:[5,10,20,50,100,200]},'ل.س':{c:[],n:[10,50,100,200,500]},'ل.س قديمة':{c:[],n:[50,100,200,500,1000,2000,5000]},'ج.م':{c:[.25,.5,1],n:[5,10,20,50,100,200]}};
+const DEN_DEF={'€':{c:[.05,.1,.2,.5,1,2],n:[5,10,20,50,100,200]},'$':{c:[.01,.05,.1,.25,.5],n:[1,2,5,10,20,50,100]},'£':{c:[.01,.02,.05,.1,.2,.5,1,2],n:[5,10,20,50]},'₺':{c:[.25,.5,1,5],n:[5,10,20,50,100,200]},'ل.س':{c:[],n:[10,50,100,200,500]},'ل.س قديمة':{c:[],n:[50,100,200,500,1000,2000,5000]},'ج.م':{c:[.25,.5,1],n:[5,10,20,50,100,200]}};
 const PAY_T={
  nl:{pick:'Kies biljet & munt',with:'Klant betaalt met',chg:'Wisselgeld',cash:'Contant',pin:'PIN',reset:'Annuleren',back:'Terug naar kassa',fin:'Afrekenen & Volgende klant',debt:'Op rekening',due:'Te betalen',rest:'Restant',recv:'Ontvangen',ret:'Terug aan klant',tot:'Totaal'},
  en:{pick:'Pick notes & coins',with:'Customer pays with',chg:'Change',cash:'Cash',pin:'Card',reset:'Reset',back:'Back to till',fin:'Checkout & Next customer',debt:'On account',due:'To pay',rest:'Remaining',recv:'Received',ret:'Give back',tot:'Total'},
@@ -1581,7 +1581,7 @@ const PAY_T={
 const payT=()=>PAY_T[curL()]||PAY_T.nl;
 const payDens=()=>Object.assign({},DEN_DEF[db.settings.currency||'€']||DEN_DEF['€'],(db.settings.denoms||{})[db.settings.currency||'€']||{});
 const denLbl=v=>{ const c=db.settings.currency||'€'; return v<1?(Math.round(v*100)+(c==='€'||c==='$'?'c':c==='£'?'p':'')):String(v); };
-const COIN_C={.01:['#c77d4b','#8a4f2a'],.05:['#c77d4b','#8a4f2a'],.1:['#e0b24a','#a8801f'],.2:['#e0b24a','#a8801f'],.25:['#cfd3d8','#8b9097'],.5:['#e0b24a','#a8801f']};
+const COIN_C={.01:['#c77d4b','#8a4f2a'],.02:['#c77d4b','#8a4f2a'],.05:['#c77d4b','#8a4f2a'],.1:['#e0b24a','#a8801f'],.2:['#e0b24a','#a8801f'],.25:['#cfd3d8','#8b9097'],.5:['#e0b24a','#a8801f']};
 const denImgOf=(v,coin)=>{ const c=db.settings.currency||'€', U=((db.settings.denImg||{})[c]||{}), B=((typeof DEN_IMG_DEF!=='undefined'&&DEN_IMG_DEF[c])||{}), clash=payDens().n.includes(v);
   if(coin){ return U['c'+v]||B['c'+v]||(clash?'':(U[String(v)]||B[String(v)]||'')); } return U[String(v)]||B[String(v)]||''; };
 function coinSvg(v){ const im=denImgOf(v,true); if(im) return `<img src="${im}" style="width:62px;height:62px;object-fit:contain">`; const bi=v>=1&&v<=2&&(db.settings.currency||'€')!=='$'&&(db.settings.currency||'€')!=='ل.س'&&(db.settings.currency||'€')!=='₺'||(v>=1&&(db.settings.currency||'€')==='£'&&v===2); const c=COIN_C[v]||['#d9dde1','#8b9097'], t=denLbl(v);
