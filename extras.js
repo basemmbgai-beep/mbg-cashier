@@ -1921,3 +1921,9 @@ function dTxt(l,plain){ const n=l.dn; if(!n) return ''; const c=plain?(db.settin
 function dNote(l){ return l.dn?`<div class="muted" style="font-size:12px">♻ ${dTxt(l)}</div>`:''; }
 function dWrap(l,html){ return html+(l.dn?`<div class="rs" style="font-size:10px">${dTxt(l)}</div>`:''); }
 function bcDepPair(bc,id,dp){ const o=db.items.filter(x=>x.barcode===bc&&x.id!==id); if(o.length!==1) return false; return (num(o[0].deposit)>0)!==(dp>0); }
+
+(function(){ const o=cashierAdd; cashierAdd=function(it,qty){ if(it&&it.askQty&&(qty===undefined||qty===1)&&!window._aqGo){
+  modal('♻ '+it.name+' — '+fmt(curPrice(it))+cur(),`<label class="f"><span>اكتب العدد</span><input id="aq_n" inputmode="numeric" style="font-size:28px;text-align:center" autofocus></label>`,[{t:'إضافة',big:1,fn:()=>{ const n=Math.round(num(val('aq_n'))); if(!(n>0)){ return false; } window._aqGo=1; try{ o(it,n); }finally{ window._aqGo=0; } }},{t:'إلغاء'}]);
+  setTimeout(()=>{ const e=document.getElementById('aq_n'); if(e){ e.focus(); e.onkeydown=ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); const b=document.querySelector('#mfoot button.big'); if(b) b.click(); } }; } },50);
+  return; }
+  return o.apply(this,arguments); }; })();
