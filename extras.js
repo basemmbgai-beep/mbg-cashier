@@ -60,7 +60,8 @@ function userForm(id){
    <label class="f"><span>مفتاح NFC (اضغط الحقل ثم قرّب المفتاح من القارئ)</span><input id="u_nfc" dir="ltr" value="${esc(u.nfc||'')}"></label>
    <div class="bar"><label class="f grow"><span>الصلاحية</span><select id="u_r"><option value="cashier" ${u.role==='cashier'?'selected':''}>كاشير</option><option value="accountant" ${u.role==='accountant'?'selected':''}>محاسب</option><option value="manager" ${u.role==='manager'?'selected':''}>مدير</option></select></label>
    <label class="f grow"><span>لغة الواجهة</span><select id="u_l"><option value="">— الافتراضي —</option>${LANGS.map(l=>`<option value="${l.c}" ${u.lang===l.c?'selected':''}>${l.n}</option>`).join('')}</select></label></div>
-   <label class="f"><span>المستودع / الفرع</span><select id="u_w">${whOpts(u.wh)}</select></label>`,
+   <label class="f"><span>المستودع / الفرع</span><select id="u_w">${whOpts(u.wh)}</select></label>
+   <label class="f" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="u_sim" ${u.noSim?'':'checked'} style="width:auto"><span>يظهر له زر «🔎 مواد مشابهة» (مقارنة وتوحيد الأسعار)</span></label>`,
    [{t:'حفظ',big:1,fn:()=>{
      const n=val('u_n').trim(), un=val('u_u').trim().toLowerCase(), pw=val('u_p'), pin=val('u_pin').trim(), card=val('u_card').trim(), nfc=val('u_nfc').trim();
      if(!n||!un){alert('أكمل الاسم واسم الدخول');return false;} if(un===db.account.email||db.users.some(x=>x.username===un&&x.id!==id)){alert('اسم الدخول مستخدم');return false;}
@@ -68,7 +69,7 @@ function userForm(id){
      if(pin&&!/^\d{4,8}$/.test(pin)){alert('الرقم السري أرقام فقط (4 إلى 8)');return false;}
      const tk=t=>normTok(t); const dup=db.users.find(x=>x.id!==id&&((card&&x.card&&tk(x.card)===tk(card))||(nfc&&x.nfc&&tk(x.nfc)===tk(nfc))));
      if(dup){alert('الكرت أو مفتاح NFC مستخدم لمستخدم آخر: '+dup.name);return false;}
-     (async()=>{ const o=id?u:{id:uid()}; Object.assign(o,{name:n,username:un,role:val('u_r'),wh:val('u_w'),card,nfc,lang:val('u_l')});
+     (async()=>{ const o=id?u:{id:uid()}; Object.assign(o,{name:n,username:un,role:val('u_r'),wh:val('u_w'),card,nfc,lang:val('u_l'),noSim:!document.getElementById('u_sim').checked});
        if(pw){o.salt=newSalt(); o.hash=await hashPass(pw,o.salt);} else if(!id){o.salt=newSalt(); o.hash=await hashPass(genCard(),o.salt);}
        if(pin){o.pinSalt=newSalt(); o.pinHash=await hashPass(pin,o.pinSalt);} if(!id) db.users.push(o); save(); vSettings(); })();
    }},{t:'إلغاء'}]); }
@@ -1342,6 +1343,6 @@ function simMany(list){ const q=[...new Set(list.filter(Boolean))]; const next=(
   const p0=purchStockIn; purchStockIn=function(p){ window._plChg=[]; _simDone=new Set(); const r=p0.apply(this,arguments); const chg=window._plChg.slice(); setTimeout(()=>{ if(document.getElementById('plov')){ const iv=setInterval(()=>{ if(!document.getElementById('plov')){ clearInterval(iv); simMany([...chg,...window._plChg]); } },400); } else simMany(chg); },300); return r; }; })();
 /* من نموذج المادة: بعد حفظ مادة جديدة أو تغيّر سعرها */
 (function(){ const o9=itemForm; itemForm=function(id,pb,after){ const before=db.items.length, it0=id?itemById(id):null, p0=it0?num(it0.price):null; o9(id,pb,after);
-  if(pgCanEdit()){ const mb=document.getElementById('mbody'); if(mb&&!document.getElementById('sm_btn')){ const b=document.createElement('button'); b.type='button'; b.id='sm_btn'; b.textContent='🔎 مواد مشابهة'; b.style.margin='0 0 6px 6px'; b.onclick=()=>{ const cur0=id?itemById(id):null; if(cur0) simCheck(cur0,true); else alert('احفظ المادة أولاً'); }; mb.insertBefore(b,mb.firstChild); } }
+  if(!(cu&&cu.noSim)){ const mb=document.getElementById('mbody'); if(mb&&!document.getElementById('sm_btn')){ const b=document.createElement('button'); b.type='button'; b.id='sm_btn'; b.textContent='🔎 مواد مشابهة'; b.style.margin='0 0 6px 6px'; b.onclick=()=>{ const cur0=id?itemById(id):null; if(cur0) simCheck(cur0,true); else alert('احفظ المادة أولاً'); }; mb.insertBefore(b,mb.firstChild); } }
   const sv=document.querySelector('#mfoot button.big'); if(!sv) return; const f=sv.onclick;
   sv.onclick=function(ev){ const r=f.call(this,ev); let tries=0; const iv=setInterval(()=>{ tries++; if(document.getElementById('f_nm')&&tries<40) return; clearInterval(iv); if(tries>=40) return; const saved=id?itemById(id):(db.items.length>before?db.items[db.items.length-1]:null); if(saved&&(!id||Math.abs(num(saved.price)-p0)>0.004)){ _simDone.delete(saved.id); simCheck(saved); } },400); return r; }; }; })();
