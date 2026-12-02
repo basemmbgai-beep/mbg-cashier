@@ -1943,3 +1943,50 @@ const DEP_NAMES=[[/germany|deutschland|alman|ألماني|austria|österreich|os
 function depName(){ const c=String((db&&db.settings&&db.settings.country)||'').trim(); if(!c) return 'Statiegeld'; const r=DEP_NAMES.find(x=>x[0].test(c)); return r?r[1]:'Deposit'; }
 
 function depOn(){ const c=String((db&&db.settings&&db.settings.country)||'').trim(); const ar=/syria|سوريا|سورية|egypt|مصر|jordan|الأردن|lebanon|لبنان|iraq|العراق|saudi|السعود|emirates|الإمارات|kuwait|الكويت|qatar|قطر|morocco|المغرب|algeria|الجزائر|tunisia|تونس|libya|ليبيا|yemen|اليمن|oman|عمان|bahrain|البحرين|sudan|السودان|palestin|فلسطين/i.test(c); return ar?db.settings.depOn===true:true; }
+
+/* ===== تخصيص شاشة الكاشير: شجرة مجموعات (عمود أيمن) + مجموعات فرعية + شبكة أزرار مواد مختارة فقط ===== */
+const layCfg=()=>{ const s=db.settings; if(!s.lay) s.lay={on:false,cols:6,rows:4,nodes:[]}; const l=s.lay; l.nodes=l.nodes||[]; l.cols=l.cols||6; l.rows=l.rows||4; return l; };
+let layG='', layS='';
+const layKids=pid=>layCfg().nodes.filter(n=>(n.parent||'')===pid);
+const layNode=id=>layCfg().nodes.find(n=>n.id===id);
+function layActive(){ let g=layNode(layG); if(!g||g.parent){ g=layKids('')[0]; layG=g?g.id:''; } if(!g){ layS=''; return null; } const k=layKids(g.id); let s=layNode(layS); if(!s||s.parent!==g.id) s=k[0]||null; layS=s?s.id:''; return s||g; }
+function layStyle(){ const L=layCfg(); return `direction:ltr;overflow:hidden;display:grid;grid-template-columns:repeat(${L.cols+2},minmax(0,1fr));grid-template-rows:repeat(${L.rows},minmax(0,1fr));grid-auto-rows:auto;`; }
+function layHtml(edit){
+  const L=layCfg(), act=layActive(), tops=layKids(''), subs=layG?layKids(layG):[], cc=L.cols;
+  const T=(col,row,style,click,img,name,sub)=>`<div class="pt" style="grid-column:${col};grid-row:${row};${style}" onclick="${click}">${img?`<img src="${img}">`:''}<span dir="auto">${esc(name)}</span>${sub?`<i>${sub}</i>`:''}</div>`;
+  const E=(col,row,click)=>edit?`<div class="pt" style="grid-column:${col};grid-row:${row};background:rgba(120,130,150,.22);border:1px dashed #667;box-shadow:none;align-items:center;justify-content:center;color:#556;font-size:22px" onclick="${click}">+</div>`:'';
+  let h='';
+  for(let r=0;r<L.rows;r++){
+    const t=tops[r]; h+=t?T(cc+2,r+1,tileCss(t.color,'#222')+(t.id===layG?';outline:3px solid #fff;outline-offset:-3px':'')+';align-items:center',edit?`layNodeDlg('${t.id}')`:`layG='${t.id}';layS='';tilesRender()`,t.img,t.name):E(cc+2,r+1,`layNodeDlg('','')`);
+    if(layG){ const s=subs[r]; h+=s?T(cc+1,r+1,tileCss(s.color,'#c62828')+(s.id===layS?';outline:3px solid #fff;outline-offset:-3px':'')+';align-items:center',edit?`layNodeDlg('${s.id}')`:`layS='${s.id}';tilesRender()`,s.img,s.name):E(cc+1,r+1,`layNodeDlg('','${layG}')`); }
+    for(let c=0;c<cc;c++){ const cell=act&&act.cells&&act.cells[r+','+c], it=cell&&itemById(cell.itemId);
+      if(it) h+=T(c+1,r+1,tileCss(cell.color||it.qcolor),edit?`layCellDlg('${r},${c}')`:`tileItem('${it.id}')`,cell.img||it.img,cell.label||dispName(it),fmt(curPrice(it))+(it.weighed?'/kg':''));
+      else if(act) h+=E(c+1,r+1,`layCellDlg('${r},${c}')`); }
+  }
+  return h;
+}
+(function(){ const o=tilesRender; tilesRender=function(){ const L=layCfg(), g=document.getElementById('pgrid'); if(g&&L.on&&L.nodes.length){ g.style.cssText=layStyle(); g.innerHTML=layHtml(false); return; } if(g) g.removeAttribute('style'); return o.apply(this,arguments); }; })();
+function layEdit(){
+  if(!(cu&&cu.role==='manager')) return alert('هذه الإعدادات للمدير فقط');
+  const L=layCfg(); layActive();
+  modal('🎛 تخصيص شاشة الكاشير',`<div class="bar"><label class="f"><span><input type="checkbox" style="width:auto" ${L.on?'checked':''} onchange="layCfg().on=this.checked;save();if(typeof tilesRender==='function')tilesRender()"> استخدام هذه الشاشة بالكاشير</span></label><label class="f"><span>أعمدة المواد</span><input id="ly_c" type="number" min="2" max="10" value="${L.cols}" style="width:70px" onchange="laySize()"></label><label class="f"><span>الصفوف</span><input id="ly_r" type="number" min="2" max="8" value="${L.rows}" style="width:70px" onchange="laySize()"></label></div>
+   <div class="muted" style="font-size:13px">العمود الأيمن = المجموعات، الذي يليه = المجموعات الفرعية. اضغط أي مربع لتعديله، أو ＋ لإضافة. المربعات الفارغة ما بتظهر عند البيع.</div>
+   <div class="pgrid" style="${layStyle()}height:430px;min-width:720px">${layHtml(true)}</div>`,[{t:'تم',big:1}]);
+  const w=document.querySelector('#modal .win'); if(w) w.classList.add('full');
+}
+function laySize(){ const L=layCfg(); L.cols=Math.max(2,Math.min(10,Math.round(num(val('ly_c')))||6)); L.rows=Math.max(2,Math.min(8,Math.round(num(val('ly_r')))||4)); save(); layEdit(); }
+function layFindDlg(q){ const e=document.getElementById('ly_res'); if(!e) return; q=String(q||'').trim().toLowerCase(); if(!q){ e.innerHTML=''; return; }
+  const r=db.items.filter(i=>(dispName(i)+' '+(i.barcode||'')+' '+(i.itemNo||'')).toLowerCase().includes(q)).slice(0,10);
+  e.innerHTML=r.map(i=>`<div style="padding:8px;border-bottom:1px solid #ccd;cursor:pointer" onclick="layPick('${i.id}')" dir="auto">${esc(dispName(i))} <span class="muted">${fmt(curPrice(i))}</span></div>`).join('')||'<div class="muted">لا نتائج</div>'; }
+function layPick(id){ window._lyItem=id; const it=itemById(id); const e=document.getElementById('ly_pk'); if(e) e.textContent='✔ '+(it?dispName(it):''); const lb=document.getElementById('ly_lb'); if(lb&&!lb.value&&it) lb.placeholder=dispName(it); const e2=document.getElementById('ly_res'); if(e2) e2.innerHTML=''; }
+function layCellDlg(key){ const act=layActive(); if(!act) return; act.cells=act.cells||{}; const cell=act.cells[key]||{}; window._lyItem=cell.itemId||''; window._lyImg=cell.img||''; const it=itemById(cell.itemId);
+  modal('زر مادة',`<label class="f"><span>ابحث عن المادة (اسم / باركود)</span><input id="ly_q" oninput="layFindDlg(this.value)" autocomplete="off"></label><div id="ly_res" style="max-height:170px;overflow:auto"></div><div id="ly_pk" style="font-weight:bold;margin:6px 0">${it?'✔ '+esc(dispName(it)):''}</div>
+   <label class="f"><span>الاسم على الزر (اختياري)</span><input id="ly_lb" value="${esc(cell.label||'')}" placeholder="${it?esc(dispName(it)):''}"></label>
+   <div class="bar"><label class="f grow"><span>لون الزر</span>${palSel('ly_col',cell.color)}</label><label class="f grow"><span>صورة الزر</span><input type="file" id="ly_f" accept="image/*"></label></div>${cell.img?'<div class="muted">فيه صورة مخصصة <label><input type="checkbox" id="ly_ri" style="width:auto"> حذفها</label></div>':''}`,
+   [{t:'حفظ',big:1,fn:async()=>{ if(!window._lyItem){ alert('اختر المادة'); return false; } const c={itemId:window._lyItem,label:val('ly_lb').trim(),color:val('ly_col'),img:window._lyImg}; const f=document.getElementById('ly_f').files[0]; if(f) c.img=await denImgFile(f); if(document.getElementById('ly_ri')&&document.getElementById('ly_ri').checked) c.img=''; act.cells[key]=c; save(); setTimeout(layEdit,0); }},
+    ...(cell.itemId?[{t:'🗑 حذف الزر',fn:()=>{ delete act.cells[key]; save(); setTimeout(layEdit,0); }}]:[]),{t:'إلغاء',fn:()=>{ setTimeout(layEdit,0); }}]); }
+function layNodeDlg(id,parent){ const n=id?layNode(id):null; window._lyImg=n?n.img||'':'';
+  modal(n?'تعديل: '+n.name:(parent?'مجموعة فرعية جديدة':'مجموعة جديدة'),`<label class="f"><span>الاسم</span><input id="ln_n" value="${esc(n?n.name:'')}"></label><div class="bar"><label class="f grow"><span>اللون</span>${palSel('ln_c',n&&n.color)}</label><label class="f grow"><span>صورة (اختياري)</span><input type="file" id="ln_f" accept="image/*"></label></div>`,
+   [{t:'حفظ',big:1,fn:async()=>{ const nm=val('ln_n').trim(); if(!nm){ alert('اكتب الاسم'); return false; } const f=document.getElementById('ln_f').files[0]; const img=f?await denImgFile(f):window._lyImg; if(n){ n.name=nm; n.color=val('ln_c'); n.img=img; } else { const x={id:uid(),name:nm,color:val('ln_c'),img,parent:parent||'',cells:{}}; layCfg().nodes.push(x); if(parent) layS=x.id; else { layG=x.id; layS=''; } } save(); setTimeout(layEdit,0); }},
+    ...(n?[{t:'▲',keep:1,fn:()=>layMove(n,-1)},{t:'▼',keep:1,fn:()=>layMove(n,1)},{t:'🗑 حذف',fn:()=>{ if(!confirm('حذف «'+n.name+'» وكل أزرارها؟')) return false; const ids=new Set([n.id]); layCfg().nodes.forEach(x=>{ if(ids.has(x.parent)) ids.add(x.id); }); layCfg().nodes=layCfg().nodes.filter(x=>!ids.has(x.id)); save(); setTimeout(layEdit,0); }}]:[]),{t:'إلغاء',fn:()=>{ setTimeout(layEdit,0); }}]); }
+function layMove(n,d){ const L=layCfg(), sib=L.nodes.filter(x=>(x.parent||'')===(n.parent||'')), i=sib.indexOf(n), j=i+d; if(j<0||j>=sib.length) return; const a=L.nodes.indexOf(n), b=L.nodes.indexOf(sib[j]); [L.nodes[a],L.nodes[b]]=[L.nodes[b],L.nodes[a]]; save(); posToast('تم النقل'); }
