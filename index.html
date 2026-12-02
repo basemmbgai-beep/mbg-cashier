@@ -842,7 +842,7 @@ const RND_DEF={'€':0.05,'$':0,'£':0,'₺':0,'ل.س':0,'ل.س قديمة':0,'�
 const roundStep=()=>{ const st=db.settings, m=st.roundMode||(String(st.roundCash)==='0'?'off':'auto'); if(m==='off') return 0; const tb=Object.assign({},RND_DEF,st.roundTbl||{}); const v=num(tb[st.currency||'€']); return m==='on'?(v>0?v:0.05):(v>0?v:0); };
 const round05=x=>{ const p=roundStep()||0.05; return Math.round(x/p+1e-9)*p; };
 const roundOn=()=>roundStep()>0;
-const roundAll=()=>roundOn()&&db.settings.roundScope==='all';
+const roundAll=()=>false; /* التقريب للنقد فقط — البطاقة تُحسب بالسنت */
 const payRem=()=>r2(pay.total+pay.round-pay.list.reduce((a,p)=>a+p.amt,0));
 function payStart(){
   if(!cart.length) return posToast('الفاتورة فارغة'); if(!openShift()) return shiftOpen();
