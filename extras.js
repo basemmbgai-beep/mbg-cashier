@@ -2024,3 +2024,32 @@ function lBar(){ const sc=document.querySelector('.lscroll'); if(!sc||sc.parentN
   th.onpointerup=()=>{ drag=null; };
   tr.onclick=ev=>{ if(ev.target===tr) sc.scrollTop+=(ev.offsetY>th.offsetTop?1:-1)*step; };
   setTimeout(upd,0); }
+
+/* ===== فاتورة الشراء: مادة غير موجودة → اقتراح الأقرب + إضافة مادة جديدة تنزل بالفاتورة ===== */
+function pClose(q){ const toks=_nz(q).split(' ').filter(t=>t.length>=2); if(!toks.length) return []; const out=[];
+  db.items.forEach(it=>{ const z=_nz(it.name+' '+Object.values(it.names||{}).join(' ')); let s=0; toks.forEach(t=>{ if(z.includes(t)) s+=3; else if(t.length>=4&&z.includes(t.slice(0,t.length-1))) s+=1; else if(t.length>=4&&z.includes(t.slice(0,3))) s+=.5; }); if(s>0) out.push([it,s]); });
+  return out.sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x[0]); }
+function pNewItem(q){ const n0=db.items.length; const isCode=/^\d{6,}$/.test(q);
+  itemForm(null,isCode?q:'',()=>{ if(db.items.length>n0){ const it=db.items[db.items.length-1]; purchAdd(it); } if(typeof pRender==='function') pRender(); });
+  if(!isCode) setTimeout(()=>{ const e=document.getElementById('f_nm'); if(e&&!e.value){ e.value=q; } },60); }
+purchAddCode=function(raw){
+  const q=String(raw).trim(); if(!q) return; const ex=findItem(q); if(ex) return purchAdd(ex);
+  const res=searchItems(q); if(res.length===1) return purchAdd(res[0]);
+  const box=$('#p_found'); window._pres=res.length?res:pClose(q); const list=window._pres.slice(0,12);
+  if(!res.length) beep(false);
+  box.innerHTML=`<div class="box">${res.length?'<b>نتائج البحث:</b>':`غير موجودة: <b>${esc(q)}</b>${list.length?' — هل تقصد:':''}`}<div style="margin-top:6px">${list.map((it,i)=>`<button style="margin:2px" onclick="purchAdd(window._pres[${i}]);$('#p_found').innerHTML=''">${esc(it.name)} <small class="muted">${fmt(it.cost)}</small></button>`).join('')}</div><div style="margin-top:8px"><button class="big" onclick="pNewItem(decodeURIComponent('${encodeURIComponent(q)}'))">➕ إضافة «${esc(q)}» كمادة جديدة</button></div></div>`;
+};
+
+/* ===== شريط أدوات المواد: عرض / تعديل / جديد / نسخة وتعديل / طباعة / حذف ===== */
+var itSel='';
+(function(){const st=document.createElement('style');st.textContent='#itable tr.rsel td{background:#cfe0ff!important}#itable tr{cursor:pointer}';document.head.appendChild(st);})();
+function itBar(){ const b=document.getElementById('itbar'); if(!b) return; const on=itSel&&itemById(itSel); const d=on?'':' disabled';
+  b.innerHTML=`<b>${on?esc(itemById(itSel).name):'اختر مادة من الجدول'}</b> <button${d} onclick="itView()">👁 عرض</button><button${d} onclick="itemForm(itSel)">✏️ تعديل</button><button onclick="itemForm()">➕ جديد</button><button${d} onclick="itCopy()">📄 نسخة وتعديل</button><button${d} onclick="itPrint()">🖨 طباعة</button><button${d} onclick="itDel()">🗑 حذف</button>`; }
+function itPick(id){ itSel=id; itemsRender(); itBar(); }
+function itView(){ const i=itemById(itSel); if(!i) return;
+  modal('عرض — '+esc(i.name),`<table class="t"><tr><td>الرقم</td><td>${esc(i.serial||'')}</td></tr><tr><td>الباركود</td><td>${esc(i.barcode||'')}</td></tr><tr><td>التصنيف</td><td>${esc(catPath(i.cat))}</td></tr><tr><td>الوحدة</td><td>${esc(i.unit||'')}</td></tr><tr><td>الشراء</td><td>${fmt(i.cost)}</td></tr><tr><td>البيع</td><td>${fmt(i.price)}</td></tr><tr><td>الضريبة</td><td>${i.vat===''||i.vat==null?'—':i.vat+'%'}</td></tr><tr><td>المخزون</td><td>${i.stock}</td></tr></table>`,[{t:'تعديل',big:1,fn:()=>{setTimeout(()=>itemForm(itSel),50)}},{t:'إغلاق'}]); }
+function itCopy(){ const i=itemById(itSel); if(!i) return; const c=JSON.parse(JSON.stringify(i));
+  c.id=uid(); c.serial=nextSerial(); c.barcode=''; c.barcodes=''; c.plu=''; c.itemNo=''; c.stock=0; c.stocks={}; c.name=i.name+' (نسخة)';
+  window._clone=c; setTimeout(()=>itemForm(),50); }
+function itPrint(){ const i=itemById(itSel); if(!i) return; const keep=curItemList; curItemList=function(){return [i]}; try{ printLabels(); } finally{ curItemList=keep; } }
+function itDel(){ if(!itSel) return; const id=itSel; itemDel(id); setTimeout(()=>{ if(!itemById(id)){ itSel=''; if(view==='items'){ itemsRender(); itBar(); } } },100); }

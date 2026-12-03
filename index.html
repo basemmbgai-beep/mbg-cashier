@@ -1158,12 +1158,12 @@ function vItems(){
      <div class="bar"><button onclick="catAdd()">+ فرعي</button><button onclick="catRename()">تعديل</button><button onclick="catDel()">حذف</button><button onclick="catColor()">🎨 لون</button></div>
      <div class="tree" id="tree"></div></div></div>
    <div class="grow">
-     <div class="bar"><button class="big" onclick="itemForm()">+ مادة جديدة</button><button onclick="transferForm()">تحويل بين المستودعات</button><button onclick="printShelfLabels()">🏷 ملصقات الرف</button><button onclick="itemsExport()">⬇ Excel</button><button onclick="itemsImportPick()">⬆ استيراد Excel</button><button onclick="printLabels()">🏷 لصاقات</button><button onclick="genAllBarcodes()">⚙ ترقيم وباركود</button>
+     <div class="bar" id="itbar"></div><div class="bar"><button class="big" onclick="itemForm()">+ مادة جديدة</button><button onclick="transferForm()">تحويل بين المستودعات</button><button onclick="printShelfLabels()">🏷 ملصقات الرف</button><button onclick="itemsExport()">⬇ Excel</button><button onclick="itemsImportPick()">⬆ استيراد Excel</button><button onclick="printLabels()">🏷 لصاقات</button><button onclick="genAllBarcodes()">⚙ ترقيم وباركود</button>
        <input id="iq" placeholder="بحث بالاسم أو الباركود" value="${esc(itemQ)}" oninput="itemQ=this.value;itemsRender()">
        <span class="muted" id="icount"></span></div>
      <div class="scroll" style="height:calc(100vh - 150px)"><table id="itable"></table></div>
    </div></div>`;
-  treeRender(); itemsRender();
+  treeRender(); itemsRender(); itBar();
 }
 function treeRender(){
   const walk=parent=>{const ch=db.categories.filter(c=>(c.parent||'')===parent); if(!ch.length) return '';
@@ -1195,7 +1195,7 @@ function itemsRender(){
   if(itemQ.trim()){ const q=itemQ.trim().toLowerCase(); list=list.filter(i=>(i.name||'').toLowerCase().includes(q)||(i.barcode||'').includes(q)); }
   $('#icount').textContent=list.length+' مادة';
   $('#itable').innerHTML=`<tr><th>الرقم</th><th>الباركود</th><th>الاسم</th><th>التصنيف</th><th>الوحدة</th><th class="n">الشراء</th><th class="n">البيع / عرض / ضريبة</th><th>الموقع</th><th class="n">المخزون</th><th></th></tr>`+
-   list.map(i=>`<tr><td>${esc(i.serial||'')}${i.itemNo?`<div class="muted">${esc(i.itemNo)}</div>`:''}</td><td>${esc(i.barcode)}</td><td>${esc(i.name)}${wtTxt(i,'ar')?' <span class="muted">'+esc(wtTxt(i,'ar'))+'</span>':''}</td><td>${esc(catPath(i.cat))}</td><td>${esc(i.unit)}</td><td class="n">${fmt(i.cost)}</td><td class="n">${fmt(i.price)}<div class="muted">BTW ${itemVat(i)}%</div>${(i.offerPrice!==''&&i.offerPrice!=null&&num(i.offerPrice)>0)?`<div>عرض ${fmt(i.offerPrice)}${i.offerFrom||i.offerTo?' ('+esc(i.offerFrom||'')+' → '+esc(i.offerTo||'')+')':''}</div>`:''}${(i.bundles||[]).length?`<div>${esc(bundlesTxt(i))}</div>`:''}</td><td>${esc(((i.aisle||'')+(i.shelf?'/'+i.shelf:'')).trim())}</td>
+   list.map(i=>`<tr class="${i.id===itSel?'rsel':''}" onclick="itPick('${i.id}')"><td>${esc(i.serial||'')}${i.itemNo?`<div class="muted">${esc(i.itemNo)}</div>`:''}</td><td>${esc(i.barcode)}</td><td>${esc(i.name)}${wtTxt(i,'ar')?' <span class="muted">'+esc(wtTxt(i,'ar'))+'</span>':''}</td><td>${esc(catPath(i.cat))}</td><td>${esc(i.unit)}</td><td class="n">${fmt(i.cost)}</td><td class="n">${fmt(i.price)}<div class="muted">BTW ${itemVat(i)}%</div>${(i.offerPrice!==''&&i.offerPrice!=null&&num(i.offerPrice)>0)?`<div>عرض ${fmt(i.offerPrice)}${i.offerFrom||i.offerTo?' ('+esc(i.offerFrom||'')+' → '+esc(i.offerTo||'')+')':''}</div>`:''}${(i.bundles||[]).length?`<div>${esc(bundlesTxt(i))}</div>`:''}</td><td>${esc(((i.aisle||'')+(i.shelf?'/'+i.shelf:'')).trim())}</td>
    <td class="n" title="${esc(stockTitle(i))}" style="${(i.min&&i.stock<=i.min)?'font-weight:bold;text-decoration:underline':''}">${i.stock}</td>
    <td><button onclick="itemForm('${i.id}')">تعديل</button> <button onclick="itemDel('${i.id}')">حذف</button></td></tr>`).join('');
 }
@@ -1211,7 +1211,7 @@ function itemFormCalc(){
   el.innerHTML=line('سعر البيع',num(price))+(off!==''&&num(off)<num(price)?'<br>'+line('سعر العرض',num(off)):'');
 }
 function itemForm(id,prefillBarcode,after){
-  const it=id?itemById(id):{barcode:prefillBarcode||'',name:'',cat:selCat,unit:'قطعة',cost:0,price:0,stocks:{},min:0,weighed:false,plu:'',img:'',vat:'',trackExpiry:false,trackSerial:false,offerPrice:'',offerFrom:'',offerTo:'',bundles:[],aisle:'',shelf:'',itemNo:''};
+  const _c=window._clone; window._clone=null; const it=id?itemById(id):_c||{barcode:prefillBarcode||'',name:'',cat:selCat,unit:'قطعة',cost:0,price:0,stocks:{},min:0,weighed:false,plu:'',img:'',vat:'',trackExpiry:false,trackSerial:false,offerPrice:'',offerFrom:'',offerTo:'',bundles:[],aisle:'',shelf:'',itemNo:''};
   const vv=it.vat===undefined||it.vat===null?'':it.vat; const vatList=[0,9,21]; if(vv!==''&&!vatList.includes(num(vv))) vatList.push(num(vv));
   modal(id?'تعديل مادة — '+esc(it.serial||''):'مادة جديدة — '+nextSerial(),`
    <span>صورة الزر</span>${imgBox(it.img)}
