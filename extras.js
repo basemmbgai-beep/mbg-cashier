@@ -2053,3 +2053,6 @@ function itCopy(){ const i=itemById(itSel); if(!i) return; const c=JSON.parse(JS
   window._clone=c; setTimeout(()=>itemForm(),50); }
 function itPrint(){ const i=itemById(itSel); if(!i) return; const keep=curItemList; curItemList=function(){return [i]}; try{ printLabels(); } finally{ curItemList=keep; } }
 function itDel(){ if(!itSel) return; const id=itSel; itemDel(id); setTimeout(()=>{ if(!itemById(id)){ itSel=''; if(view==='items'){ itemsRender(); itBar(); } } },100); }
+
+/* تبديل مكان قائمة الدفع وقائمة الأزرار في شاشة الكاشير */
+(function(){const st=document.createElement('style');st.textContent='.pfn .pbig{order:1}.pfn .pwait{order:2}.pfn .pfl{order:3}';document.head.appendChild(st);})();
