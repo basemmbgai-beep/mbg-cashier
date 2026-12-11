@@ -2068,3 +2068,11 @@ function itDel(){ if(!itSel) return; const id=itSel; itemDel(id); setTimeout(()=
   }
   return o.apply(this,arguments); }; })();
 function depToggle(i){ const l=cart[i]; if(!l||l.dep) return; if(l.nodep) delete l.nodep; else l.nodep=true; cartRender(); }
+
+/* ===== Statiegeld دفعة وحدة لمواد التصنيف المختار (مثلاً المشروبات) ===== */
+function depBulk(){
+  if(!selCat) return alert('اختر تصنيفاً أولاً (مثلاً المشروبات)');
+  const ids=catDescendants(selCat); const list=db.items.filter(i=>ids.some(d=>inCat(i,d))&&!i.weighed);
+  modal('♻ '+depName()+' — '+esc(catById(selCat).name)+' ('+list.length+' مادة)',`<div class="bar"><button onclick="document.getElementById('db_v').value='0.15'">0.15</button><button onclick="document.getElementById('db_v').value='0.25'">0.25</button><button onclick="document.getElementById('db_v').value='0'">0 (إلغاء)</button></div><label class="f"><span>مبلغ الوديعة لكل المواد</span><input id="db_v" type="number" step="0.01" value="0.15"></label><div class="muted">بتنطبق على كل مواد هذا التصنيف. بعدها عدّل الكبيرة (نصف لتر وأكثر) لوحدها إلى 0.25.</div>`,
+   [{t:'تطبيق',big:1,fn:()=>{ const v=num(val('db_v'))||0; list.forEach(i=>{i.deposit=v;i.zd=1;i.zdt=Date.now();}); save(); itemsRender(); posToast('تم: '+list.length+' مادة'); }},{t:'إلغاء'}]); }
+(function(){ const o=itBar; itBar=function(){ o(); const b=document.getElementById('itbar'); if(b&&depOn()) b.insertAdjacentHTML('beforeend','<button onclick="depBulk()">♻ Statiegeld للتصنيف</button>'); }; })();
