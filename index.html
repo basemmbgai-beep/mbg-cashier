@@ -1228,10 +1228,11 @@ function itemsRender(){
   let list=db.items; if(selCat){ const ids=catDescendants(selCat); list=list.filter(i=>ids.some(d=>inCat(i,d))); }
   if(itemQ.trim()){ const q=itemQ.trim().toLowerCase(); list=list.filter(i=>(i.name||'').toLowerCase().includes(q)||(i.barcode||'').includes(q)); }
   $('#icount').textContent=list.length+' مادة';
+  const _k=selCat+'|'+itemQ; if(window._itK!==_k){ window._itK=_k; window._itLim=200; } const _all=list.length; if(_all>window._itLim) list=list.slice(0,window._itLim);
   $('#itable').innerHTML=`<tr><th>الرقم</th><th>الباركود</th><th>الاسم</th><th>التصنيف</th><th>الوحدة</th><th class="n">الشراء</th><th class="n">البيع / عرض / ضريبة</th><th>الموقع</th><th class="n">المخزون</th><th></th></tr>`+
    list.map(i=>`<tr class="${i.id===itSel?'rsel':''}" onclick="itPick('${i.id}')"><td>${esc(i.serial||'')}${i.itemNo?`<div class="muted">${esc(i.itemNo)}</div>`:''}</td><td>${esc(i.barcode)}</td><td>${esc(i.name)}${wtTxt(i,'ar')?' <span class="muted">'+esc(wtTxt(i,'ar'))+'</span>':''}</td><td>${esc(catPath(i.cat))}</td><td>${esc(i.unit)}</td><td class="n">${fmt(i.cost)}</td><td class="n">${fmt(i.price)}<div class="muted">BTW ${itemVat(i)}%</div>${(i.offerPrice!==''&&i.offerPrice!=null&&num(i.offerPrice)>0)?`<div>عرض ${fmt(i.offerPrice)}${i.offerFrom||i.offerTo?' ('+esc(i.offerFrom||'')+' → '+esc(i.offerTo||'')+')':''}</div>`:''}${(i.bundles||[]).length?`<div>${esc(bundlesTxt(i))}</div>`:''}</td><td>${esc(((i.aisle||'')+(i.shelf?'/'+i.shelf:'')).trim())}</td>
    <td class="n" title="${esc(stockTitle(i))}" style="${(i.min&&i.stock<=i.min)?'font-weight:bold;text-decoration:underline':''}">${i.stock}</td>
-   <td><button onclick="itemForm('${i.id}')">تعديل</button> <button onclick="itemDel('${i.id}')">حذف</button></td></tr>`).join('');
+   <td><button onclick="itemForm('${i.id}')">تعديل</button> <button onclick="itemDel('${i.id}')">حذف</button></td></tr>`).join('')+(_all>list.length?`<tr><td colspan="10" style="text-align:center;padding:10px">يظهر ${list.length} من ${_all} — <button class="big" onclick="window._itLim+=300;itemsRender()">عرض 300 إضافية</button> <button onclick="window._itLim=1e9;itemsRender()">عرض الكل</button> <span class="muted">(استخدم البحث أو التصنيف للوصول لمادة)</span></td></tr>`:'');
 }
 function itemDel(id){ const used=db.sales.some(s=>s.lines.some(l=>l.itemId===id))||db.purchases.some(s=>s.lines.some(l=>l.itemId===id));
   if(used&&!confirm('هذه المادة مستخدمة في فواتير سابقة. حذفها لن يغيّر الفواتير. متابعة؟')) return; if(!used&&!confirm('حذف المادة؟')) return;
