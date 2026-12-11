@@ -2101,7 +2101,7 @@ function depQuickDlg(){
      const ex=cart.findIndex(l=>l.solo&&Math.abs(l.price-d)<0.005); if(ex>=0) cart[ex].qty=r3(cart[ex].qty+n); else cart.push({dep:true,solo:true,name:depName(),qty:n,price:d,cost:d,vat:0,manual:true,noOffer:true,cl:false}); sel=cart.length-1; cartRender(); const s=$('#scan'); if(s) s.focus(); }},{t:'إلغاء'}]);
   setTimeout(()=>{ const e=document.getElementById('dq_n'); if(e){ e.focus(); e.select(); qbPad('dq_n'); e.addEventListener('keydown',ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); document.querySelector('#mfoot button').click(); } }); } },60);
 }
-(function(){ const o=tilesRender; tilesRender=function(){ const r=o.apply(this,arguments); try{ if(depOn()&&!cashCat){ const it=document.querySelector('#pgrid .pitems'); if(it) it.insertAdjacentHTML('beforeend',`<div class="pt" style="background:#e8f0fc;color:#1b4fa8" onclick="depQuickDlg()"><img src="${depName()==='Statiegeld'?DEP_LOGO:DEP_ICON}" style="object-fit:contain;padding:2px 2px 20px"><span dir="auto">${esc(depName())}</span></div>`); } }catch(e){} return r; }; })();
+(function(){ const o=tilesRender; tilesRender=function(){ const r=o.apply(this,arguments); try{ if(depOn()){ const it=document.querySelector('#pgrid .pitems'); if(it&&!it.querySelector('.muted')) it.insertAdjacentHTML('beforeend',`<div class="pt" style="background:#e8f0fc;color:#1b4fa8" onclick="depQuickDlg()"><img src="${depName()==='Statiegeld'?DEP_LOGO:DEP_ICON}" style="object-fit:contain;padding:2px 2px 20px"><span dir="auto">${esc(depName())}</span></div>`); } }catch(e){} return r; }; })();
 
 
 /* ===== مربع كمية: + على اليمين و − على اليسار، ولوحة أرقام مثل الآلة الحاسبة عند الضغط ===== */
@@ -2131,3 +2131,28 @@ treeRender=function(){
       return `<li><div class="${c.id===selCat?'on':''}" draggable="true" ondragstart="_dragCat='${c.id}';event.dataTransfer.setData('text/plain','${c.id}')" ondragover="event.preventDefault();this.classList.add('dov')" ondragleave="this.classList.remove('dov')" ondrop="ctDrop('${c.id}',event)" onclick="selCat='${c.id}';vItems()">${has?`<span class="tg" onclick="ctTog('${c.id}',event)">${col?'+':'−'}</span>`:'<span class="tgs"></span>'}📁 ${esc(c.name)}</div>${col?'':walk(c.id)}</li>`; }).join('')+'</ul>'; };
   $('#tree').innerHTML=`<div class="bar" style="margin:0 0 4px"><button onclick="ctAll(true)">+ فتح الكل</button><button onclick="ctAll(false)">− طي الكل</button></div><ul><li><div class="${selCat===''?'on':''}" ondragover="event.preventDefault();this.classList.add('dov')" ondragleave="this.classList.remove('dov')" ondrop="ctDrop('',event)" onclick="selCat='';vItems()">كل المواد <span class="muted" style="font-size:11px">(أفلت هنا = قسم رئيسي)</span></div></li></ul>`+walk('');
 };
+
+
+/* ===== شاشة الكاشير ثابتة بدون تمرير: الأقسام الرئيسية عمودين على اليمين، وأزرار القسم المختار تتوزع لتملأ المساحة ===== */
+(function(){const st=document.createElement('style');st.textContent=`
+body:has(.pos){overflow:hidden}
+.pos{overflow:hidden}.pright{min-height:0}.pgrid{min-height:0}
+.pfn{height:clamp(170px,31vh,250px);flex:none;min-height:0}
+.pfl{grid-auto-rows:minmax(0,1fr);align-content:stretch;min-height:0}.pfl button,.pbig button,.pwait>button{min-height:0!important;padding-top:2px;padding-bottom:2px}.pwl{min-height:0}
+.pfl button,.pwait>button{font-size:clamp(10px,1.9vh,15px)!important;line-height:1.05;overflow:hidden;padding-left:3px;padding-right:3px}.pbig button{font-size:clamp(14px,3vh,22px)!important}
+.pgrid.cv .pitems{overflow:hidden;align-content:start;justify-content:start;direction:rtl;padding:8px}
+.pgrid.cv .pcats{width:268px;flex:none;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;align-content:start;direction:rtl}
+.pgrid.cv .pcats .pt{min-height:0;flex:none;align-items:center;justify-content:center}
+.pgrid.cv .pcats .pt span{font-size:inherit;line-height:1.15;padding:2px 4px;overflow:hidden}
+.pgrid.cv .pcats .pt.cur{outline:4px solid #ffb300;outline-offset:-2px;filter:brightness(1.1)}`;document.head.appendChild(st);})();
+function pFit(){
+  const it=document.querySelector('#pgrid .pitems'), ct=document.querySelector('#pgrid .pcats'); if(!it||!ct) return;
+  const n=ct.children.length;
+  if(n){ const r=Math.ceil(n/2), avail=ct.clientHeight-16, gap=6; const h=Math.max(30,Math.min(70,(avail-gap*(r-1))/r)); ct.style.gridAutoRows=h+'px'; ct.style.fontSize=(h<44?12:h<56?14:16)+'px'; ct.style.overflowY=(h*r+gap*(r-1)>avail+1)?'auto':'hidden'; }
+  const m=it.children.length; if(!m||it.querySelector('.muted')){ it.style.gridTemplateColumns=''; return; }
+  const W=it.clientWidth-16, H=it.clientHeight-16, gap=8; let best=null;
+  for(let c=1;c<=Math.min(m,12);c++){ const r=Math.ceil(m/c), tw=(W-gap*(c-1))/c, th=(H-gap*(r-1))/r; if(tw<80||th<46) continue; const sc=Math.min(Math.min(tw,200),Math.min(th,150)*1.5); if(!best||sc>best.sc) best={c,r,tw:Math.min(tw,200),th:Math.min(th,150),sc}; }
+  if(best){ it.style.overflow='hidden'; it.style.gridTemplateColumns=`repeat(${best.c},${best.tw}px)`; it.style.gridAutoRows=best.th+'px'; }
+  else { it.style.overflowY='auto'; it.style.gridTemplateColumns='repeat(auto-fill,minmax(110px,1fr))'; it.style.gridAutoRows='64px'; }
+}
+window.addEventListener('resize',()=>{ try{ pFit(); }catch(e){} });
