@@ -133,7 +133,7 @@ button{border-radius:10px}input,select,textarea{border-radius:8px}
 .pos button{border-radius:12px;border:1px solid #c9ccd1;background:linear-gradient(#fff,#eceef1);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .pos button:active{transform:translateY(1px);box-shadow:none}
 .ptop{background:#2b2f36;border-radius:0 0 16px 16px;padding:6px 10px}
-.ptop .pb{border-radius:12px}.ptop .pb.tb{width:58px;min-width:58px;height:44px;padding:0;font-size:30px;line-height:1;display:flex;align-items:center;justify-content:center;flex:none}
+.ptop .pb{border-radius:12px}.ptop .pb.tb{width:clamp(36px,3.9vw,58px);min-width:0;height:44px;padding:0;font-size:clamp(20px,2.2vw,30px);line-height:1;display:flex;align-items:center;justify-content:center;flex:0 1 auto}.ptop{overflow:hidden;gap:clamp(2px,.4vw,6px)}.ptop>*{min-width:0}.ptop .pb{padding-left:clamp(4px,.8vw,12px);padding-right:clamp(4px,.8vw,12px)}.ptop .pbrand{flex:0 1 auto;overflow:hidden}.ptop .pbrand .bname{max-width:11vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ptop .pinfo{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:9vw}.ptop .pclock{font-size:clamp(10px,.95vw,13px)}
 .pwt{border-radius:10px;background:#0d0f12}
 .pleft{border-radius:16px;margin:6px 0 6px 6px;border:0;box-shadow:0 2px 10px rgba(0,0,0,.12);overflow:hidden}
 .pl{border-radius:10px;margin:3px 6px;border:0;border-bottom:0;background:#f5f6f8}.pl.on{background:#d9e6ff;outline:2px solid #4a7bd0}
@@ -662,13 +662,13 @@ function vCashier(){
   $('#main').innerHTML=`<div class="pos">
    <div class="ptop">
      <button class="pb ico" onclick="posMenu()">☰</button>
-     <div class="pbrand">${st.logo?`<span class="blogo" style="width:auto;min-width:52px;padding:0 6px"><img src="${st.logo}" style="height:38px;max-width:110px;object-fit:contain"></span>`:'<span class="blogo"></span>'}<span class="bname" dir="auto">${esc(st.company||'MBG Accounting')}</span><button class="bname" dir="auto" title="قفل / تبديل المستخدم" style="font-weight:600;font-size:15px;color:#1f55a8;cursor:pointer" onclick="posLock()">🔒 ${esc(cu.name)}</button></div>
-     <button class="pb" onclick="custPick()">👤 <span id="pcust"></span></button>
+     <div class="pbrand">${st.logo?`<span class="blogo" style="width:auto;min-width:52px;padding:0 6px"><img src="${st.logo}" style="height:38px;max-width:110px;object-fit:contain"></span>`:'<span class="blogo"></span>'}<span class="bname" dir="auto">${esc(st.company||'MBG Accounting')}</span></div>
+     <button class="pb tb" title="الزبون" onclick="custPick()">👤<span id="pcust" style="display:none"></span></button>
      
      <div class="pscale"><button class="pb" title="Zero" onclick="scaleZeroSet()">&gt;0&lt;</button><button class="pb" title="Tare" onclick="scaleTareSet()">&gt;T&lt;</button><div class="pwt"><span id="pwv">0.000</span> kg</div><button class="pb" id="scaleBtn" onclick="scaleConnect()">⚖</button></div>
      <div class="pinfo"><div>${esc(whName(cu.wh))}</div></div>
      <div class="pclock" id="pclock"></div>
-     <button class="pb tb" title="الإجماليات" onclick="vDay()">💰</button><button class="pb tb" title="طباعة بون قديم" onclick="vRecent()">🧾</button><button class="pb tb" title="إهداء نقاط للزبون" onclick="loyGift()">🎁</button><button class="pb tb" title="شاشة الزبون المصغّرة" onclick="cminToggle()">🖥</button><button class="pb tb" title="كاميرا" onclick="camStart(cashierAdd)">📷</button><button class="pb tb" title="ملء الشاشة / عودة (F11)" onclick="window.api&&api.toggleFull&&api.toggleFull()">⛶</button>
+     <button class="pb tb" title="الإجماليات" onclick="vDay()">💰</button><button class="pb tb" title="طباعة بون قديم" onclick="vRecent()">🧾</button><button class="pb tb" title="إهداء نقاط للزبون" onclick="loyGift()">🎁</button><button class="pb tb" title="شاشة الزبون المصغّرة" onclick="cminToggle()">🖥</button><button class="pb tb" title="كاميرا" onclick="camStart(cashierAdd)">📷</button><button class="pb tb" title="ملء الشاشة / عودة (F11)" onclick="window.api&&api.toggleFull&&api.toggleFull()">⛶</button><button class="pb tb" title="قفل / تبديل المستخدم" onclick="posLock()">🔒</button>
    </div>
    <div class="pbody">
     <div class="pleft">
@@ -694,7 +694,7 @@ function vCashier(){
   if(!openShift()) shiftOpen();
 }
 function qhintUpd(){ const e=document.getElementById('qhint'); if(e) e.textContent=pendQty?pendQty+' ×':''; }
-function custUpd(){ const e=document.getElementById('pcust'); if(e){ const c=db.customers.find(x=>x.id===cCust); e.textContent=c?c.name:'نقدي'; } }
+function custUpd(){ const e=document.getElementById('pcust'); if(e){ const c=db.customers.find(x=>x.id===cCust); e.textContent=c?c.name:'نقدي'; e.parentNode.title='الزبون: '+e.textContent; e.parentNode.style.outline=c?'3px solid #2b8a3e':''; } }
 function custPick(){ modal('الزبون',`<label class="f"><span>اختر الزبون (لتسجيل الدين أو لإرسال الفاتورة)</span><select id="cp_c"><option value="">نقدي / بدون زبون</option>${db.customers.map(c=>`<option value="${c.id}" ${c.id===cCust?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`,[{t:'تأكيد',big:1,fn:()=>{cCust=val('cp_c');custUpd();}},{t:'إلغاء'}]); }
 function tileCss(c,d){ const bg=c||d||'#ffffff'; return `background:${bg};color:${ink(bg)}`; }
 function tilesRender(){
