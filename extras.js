@@ -1996,7 +1996,7 @@ const recGet=()=>{ try{ return JSON.parse(localStorage.getItem('mbg_recent')||'[
 const recAdd=id=>{ try{ localStorage.setItem('mbg_recent',JSON.stringify([id,...recGet().filter(x=>x!==id)].slice(0,12))); }catch(e){} };
 (function(){ const o=loginOk; loginOk=function(u){ if(u&&u.id) recAdd(u.id); return o.apply(this,arguments); }; })();
 function posLock(){ if(!cu) return; try{ closeModal(); }catch(e){} session=false; cu=null; boot(); }
-function lAvatar(u){ const ph=u.owner?db.settings.logo:u.photo; return `<div class="lav">${ph?`<img src="${ph}">`:esc((u.name||'?').trim().charAt(0).toUpperCase())}</div>`; }
+function lAvatar(u){ const ph=u.owner?db.settings.logo:u.photo; return `<div class="lav"${u.owner&&ph?' style="background:#fff"':''}>${ph?`<img src="${ph}" style="width:100%;height:100%;object-fit:${u.owner?'contain':'cover'};${u.owner?'padding:6%;box-sizing:border-box':''}">`:esc((u.name||'?').trim().charAt(0).toUpperCase())}</div>`; }
 function loginTiles(){
   const ac=db.account, all=[{id:'owner',name:ac.company.name,role:'manager',owner:1},...db.users];
   const rec=recGet(), rank=u=>{ const k=rec.indexOf(u.id); return k<0?99:k; };
