@@ -1963,30 +1963,39 @@ let layG='', layS='';
 const layKids=pid=>layCfg().nodes.filter(n=>(n.parent||'')===pid);
 const layNode=id=>layCfg().nodes.find(n=>n.id===id);
 function layActive(){ let g=layNode(layG); if(!g||g.parent){ g=layKids('')[0]; layG=g?g.id:''; } if(!g){ layS=''; return null; } const k=layKids(g.id); let s=layNode(layS); if(!s||s.parent!==g.id) s=k[0]||null; layS=s?s.id:''; return s||g; }
-function layStyle(){ const L=layCfg(); return `direction:ltr;overflow:hidden;display:grid;grid-template-columns:repeat(${L.cols+2},minmax(0,1fr));grid-template-rows:repeat(${L.rows},minmax(0,1fr));grid-auto-rows:auto;`; }
+function layDims(edit){
+  const L=layCfg(); layActive(); const tops=layKids('').slice(0,10), subs=(layG?layKids(layG):[]).slice(0,10);
+  const g=document.getElementById('pgrid'); const H=(edit?430:(g&&g.clientHeight))||450, fit=Math.max(1,Math.floor((H+6)/86));
+  const N1=Math.min(10,Math.max(tops.length+(edit&&tops.length<10?1:0),L.gcount||0,3)), N2=Math.min(10,Math.max(subs.length+(edit&&subs.length<10?1:0),L.scount||0,3));
+  const gw=Math.min(3,Math.ceil(N1/fit)), sw=layG?Math.min(3,Math.ceil(N2/fit)):0;
+  const W=(edit?720:(g&&g.clientWidth))||950, ec=edit?L.cols:Math.max(1,Math.min(L.cols,Math.floor((W-(gw+sw)*80)/110)));
+  return {gw,sw,N1,N2,ec,gp:Math.ceil(N1/gw),sp2:sw?Math.ceil(N2/sw):1};
+}
+function layStyle(edit){ const L=layCfg(), d=layDims(edit); return `direction:ltr;overflow:hidden;display:grid;grid-template-columns:repeat(${d.ec},minmax(0,1fr)) repeat(${d.gw+d.sw},80px);grid-template-rows:repeat(${L.rows},minmax(0,1fr));grid-auto-rows:auto;`; }
 function layHtml(edit){
   const L=layCfg(), act=layActive(), tops=layKids('').slice(0,10), subs=(layG?layKids(layG):[]).slice(0,10), cc=L.cols, sp=L.ispan||1, ir=Math.max(1,Math.floor(L.rows/sp));
   const T=(col,row,style,click,img,name,sub,pen)=>`<div class="pt" style="grid-column:${col};grid-row:${row};${style}" onclick="${click}">${img?`<img src="${img}">`:''}<span dir="auto">${esc(name)}</span>${sub?`<i>${sub}</i>`:''}${pen?`<u onclick="event.stopPropagation();layNodeDlg('${pen}')" style="position:absolute;top:2px;right:2px;text-decoration:none;background:#fff;color:#000;border-radius:8px;padding:0 5px;font-size:14px">✏️</u>`:''}</div>`;
   const E=(col,row,click)=>edit?`<div class="pt" style="grid-column:${col};grid-row:${row};background:rgba(120,130,150,.22);border:1px dashed #667;box-shadow:none;align-items:center;justify-content:center;color:#556;font-size:22px" onclick="${click}">+</div>`:'';
-  const col=(list,gc,def,selId,newClick,pickJs,cnt)=>{ const N=Math.min(10,Math.max(list.length+(edit&&list.length<10?1:0),cnt||0,3));
-    return `<div class="lgcol" style="grid-column:${gc};grid-row:1 / -1;--n:${N}">`+list.map(t=>T('auto','auto',tileCss(t.color,def)+(t.id===selId?';outline:3px solid #fff;outline-offset:-3px':'')+';align-items:center;justify-content:center',pickJs(t.id,edit),t.img,t.name,'',edit?t.id:'').replace('grid-column:auto;grid-row:auto;','')).join('')+(edit&&list.length<10?`<div class="pt" style="background:rgba(120,130,150,.22);border:1px dashed #667;box-shadow:none;align-items:center;justify-content:center;color:#556;font-size:22px" onclick="${newClick}">+</div>`:'')+`</div>`; };
-  let h=col(tops,cc+2,'#222',layG,`layNodeDlg('','')`,(id,e)=>e?`layG='${id}';layS='';layEdit()`:`layG='${id}';layS='';tilesRender()`,L.gcount);
-  if(layG) h+=col(subs,cc+1,'#c62828',layS,`layNodeDlg('','${layG}')`,(id,e)=>e?`layS='${id}';layEdit()`:`layS='${id}';tilesRender()`,L.scount);
+  const col=(list,gc,def,selId,newClick,pickJs,cnt,kw,pp)=>{ const N=Math.min(10,Math.max(list.length+(edit&&list.length<10?1:0),cnt||0,3));
+    return `<div class="lgcol" style="grid-column:${gc};grid-row:1 / -1;--k:${kw};--p:${pp}">`+list.map(t=>T('auto','auto',tileCss(t.color,def)+(t.id===selId?';outline:3px solid #fff;outline-offset:-3px':'')+';align-items:center;justify-content:center',pickJs(t.id,edit),t.img,t.name,'',edit?t.id:'').replace('grid-column:auto;grid-row:auto;','')).join('')+(edit&&list.length<10?`<div class="pt" style="background:rgba(120,130,150,.22);border:1px dashed #667;box-shadow:none;align-items:center;justify-content:center;color:#556;font-size:22px" onclick="${newClick}">+</div>`:'')+`</div>`; };
+  const D=layDims(edit);
+  let h=col(tops,`${D.ec+D.sw+1} / span ${D.gw}`,'#222',layG,`layNodeDlg('','')`,(id,e)=>e?`layG='${id}';layS='';layEdit()`:`layG='${id}';layS='';tilesRender()`,L.gcount,D.gw,D.gp);
+  if(layG) h+=col(subs,`${D.ec+1} / span ${D.sw}`,'#c62828',layS,`layNodeDlg('','${layG}')`,(id,e)=>e?`layS='${id}';layEdit()`:`layS='${id}';tilesRender()`,L.scount,D.sw,D.sp2);
   for(let r=0;r<ir;r++){ const gr=`${r*sp+1} / span ${sp}`;
-    for(let c=0;c<cc;c++){ const cell=act&&act.cells&&act.cells[r+','+c], it=cell&&itemById(cell.itemId);
+    for(let c=0;c<D.ec;c++){ const cell=act&&act.cells&&act.cells[r+','+c], it=cell&&itemById(cell.itemId);
       if(cell&&cell.dep){ h+=T(c+1,gr,'background:#e8f0fc;color:#1b4fa8',edit?`layCellDlg('${r},${c}')`:`depQuickDlg()`,depName()==='Statiegeld'?DEP_LOGO:DEP_ICON,depName()); continue; }
       if(it) h+=T(c+1,gr,tileCss(cell.color||it.qcolor),edit?`layCellDlg('${r},${c}')`:`tileItem('${it.id}')`,cell.img||it.img,cell.label||dispName(it),fmt(curPrice(it))+(it.weighed?'/kg':''));
       else if(act) h+=E(c+1,gr,`layCellDlg('${r},${c}')`); } }
   return h;
 }
-(function(){const st=document.createElement('style');st.textContent='.lgcol{container-type:size;display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;min-height:0;min-width:0}.lgcol .pt{--sz:min(100cqw,calc((100cqh - 6px*var(--n))/var(--n)));flex:none;width:var(--sz);aspect-ratio:1/1;height:auto;border-radius:14px;overflow:hidden}.lgcol .pt span{font-size:max(8px,calc(var(--sz)*.2));padding:1px 2px;line-height:1.05;background:transparent;text-shadow:0 1px 2px rgba(0,0,0,.6);overflow-wrap:anywhere}';document.head.appendChild(st);})();
-(function(){ const o=tilesRender; tilesRender=function(){ const L=layCfg(), g=document.getElementById('pgrid'); if(g&&L.on&&L.nodes.length){ g.classList.remove('cv'); g.style.cssText=layStyle(); g.innerHTML=layHtml(false); return; } if(g) g.removeAttribute('style'); return o.apply(this,arguments); }; })();
+(function(){const st=document.createElement('style');st.textContent='.lgcol{container-type:size;display:grid;grid-auto-flow:column;grid-template-columns:repeat(var(--k),1fr);grid-template-rows:repeat(var(--p),1fr);place-items:center;direction:rtl;min-height:0;min-width:0}.lgcol .pt{--sz:min(calc(100cqw/var(--k) - 6px),calc(100cqh/var(--p) - 6px));width:var(--sz);height:var(--sz);border-radius:14px;overflow:hidden}.lgcol .pt span{font-size:max(9px,calc(var(--sz)*.17));padding:1px 3px;line-height:1.1;background:transparent;text-shadow:0 1px 2px rgba(0,0,0,.6);overflow-wrap:anywhere}';document.head.appendChild(st);})();
+(function(){ const o=tilesRender; tilesRender=function(){ const L=layCfg(), g=document.getElementById('pgrid'); if(g&&L.on&&L.nodes.length){ g.classList.remove('cv'); g.style.cssText=layStyle(false); g.innerHTML=layHtml(false); return; } if(g) g.removeAttribute('style'); return o.apply(this,arguments); }; })();
 function layEdit(){
   if(!(cu&&cu.role==='manager')) return alert('هذه الإعدادات للمدير فقط');
   const L=layCfg(); layActive();
   modal('🎛 تخصيص شاشة الكاشير',`<div class="bar"><label class="f"><span><input type="checkbox" style="width:auto" ${L.on?'checked':''} onchange="layCfg().on=this.checked;save();if(typeof tilesRender==='function')tilesRender()"> استخدام هذه الشاشة بالكاشير</span></label><label class="f"><span>أعمدة المواد</span><input id="ly_c" type="number" min="2" max="10" value="${L.cols}" style="width:70px" onchange="laySize()"></label><label class="f"><span>الصفوف</span><input id="ly_r" type="number" min="2" max="12" value="${L.rows}" style="width:70px" onchange="laySize()"></label><label class="f"><span>أزرار القائمة الرئيسية (حتى 10)</span><input id="ly_g" type="number" min="3" max="10" value="${L.gcount||Math.min(10,Math.max(5,layKids('').length))}" style="width:70px" onchange="laySize()"></label><label class="f"><span>أزرار القائمة الفرعية (حتى 10)</span><input id="ly_s" type="number" min="3" max="10" value="${L.scount||7}" style="width:70px" onchange="laySize()"></label></div>
    <div class="muted" style="font-size:13px">العمود الأيمن = الأقسام الرئيسية، الذي يليه = الفرعية. اضغط قسماً لاختياره ورؤية أزراره، وزر ✏️ على القسم لتعديل اسمه ولونه وصورته. اضغط أي مربع مادة لتعديله، أو ＋ لإضافة. المربعات الفارغة ما بتظهر عند البيع.</div><div class="bar"><button onclick="laySeed()">↻ ملء تلقائي من التصنيفات والمواد</button></div>
-   <div class="pgrid" style="${layStyle()}height:430px;min-width:720px">${layHtml(true)}</div>`,[{t:'تم',big:1}]);
+   <div class="pgrid" style="${layStyle(true)}height:430px;min-width:720px">${layHtml(true)}</div>`,[{t:'تم',big:1}]);
   const w=document.querySelector('#modal .win'); if(w) w.classList.add('full');
 }
 function laySize(){ const L=layCfg(); L.cols=Math.max(2,Math.min(10,Math.round(num(val('ly_c')))||6)); L.rows=Math.max(2,Math.min(12,Math.round(num(val('ly_r')))||4)); L.gcount=Math.max(3,Math.min(10,Math.round(num(val('ly_g')))||5)); L.scount=Math.max(3,Math.min(10,Math.round(num(val('ly_s')))||7)); save(); layEdit(); }
