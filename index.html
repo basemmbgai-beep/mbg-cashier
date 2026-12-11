@@ -505,12 +505,20 @@ function itemsExport(){
       case 'price':case 'offerPrice':case 'cost':return i[k]===''||i[k]==null?'':{v:num(i[k]),s:'money'}; default:return i[k]==null?'':i[k]; } })));
   xlSave('MBG-items-'+today()+'.xlsx',[{name:'المواد',rtl:true,freeze:1,filter:1,cols:IT_COLS.map(c=>c[2]),rows}]);
 }
-const IMP_RX=[['id',/معرف|^id$/i],['serial',/تسلسلي|serial/i],['itemNo',/رقم الصنف|item ?no|artikel ?n/i],['barcode',/باركود|barcode|\bean\b|streepjes/i],['offerFrom',/العرض من|actie van|offer from/i],['offerTo',/العرض حتى|actie tot|offer to|until/i],['offerPrice',/سعر العرض|actie|offer|angebot/i],['bundles',/عروض الكمية|multi|bundle/i],['cost',/سعر الشراء|inkoop|purchase|cost/i],['price',/سعر البيع|verkoop|prijs|price|preis/i],['vat',/ضريب|btw|vat|tax/i],['cat',/القسم|categor|afdeling|rubriek/i],['unit',/الوحدة|unit|eenheid/i],['aisle',/حارة|gang|aisle/i],['shelf',/الرف|schap|shelf/i],['stock',/الكمية|voorraad|stock|مخزون|qty/i],['min',/حد التنبيه|minimum|min\b/i],['name',/الاسم|naam|name|nom/i]];
+const IMP_RX=[['id',/معرف|^id$/i],['',/voorraad ?(magazijn|bottelaar)|voorraadartikel|omzetgroepnr|artnr|leverancier|opmerking/i],['unit',/verkoop ?eenheid/i],['cat',/^omzetgroep$/i],['itemNo',/^nummer$/i],['serial',/تسلسلي|serial/i],['itemNo',/رقم الصنف|item ?no|artikel ?n/i],['barcode',/باركود|barcode|\bean\b|streepjes/i],['offerFrom',/العرض من|actie van|offer from/i],['offerTo',/العرض حتى|actie tot|offer to|until/i],['offerPrice',/سعر العرض|actie|offer|angebot/i],['bundles',/عروض الكمية|multi|bundle/i],['cost',/سعر الشراء|inkoop|purchase|cost/i],['price',/سعر البيع|verkoop|prijs|price|preis/i],['vat',/ضريب|btw|vat|tax/i],['cat',/القسم|categor|afdeling|rubriek/i],['unit',/الوحدة|unit|eenheid/i],['aisle',/حارة|gang|aisle/i],['shelf',/الرف|schap|shelf/i],['stock',/الكمية|voorraad|stock|مخزون|qty/i],['min',/حد التنبيه|minimum|min\b/i],['name',/الاسم|naam|name|nom|omschrijving/i]];
 const IMP_LBL={'':'— تجاهل —',id:'المعرف',serial:'الرقم التسلسلي',itemNo:'رقم الصنف',barcode:'الباركود',name:'الاسم',cat:'القسم',unit:'الوحدة',price:'سعر البيع',offerPrice:'سعر العرض',offerFrom:'العرض من',offerTo:'العرض حتى',bundles:'عروض الكمية',vat:'الضريبة %',cost:'سعر الشراء',aisle:'الحارة',shelf:'الرف',stock:'الكمية',min:'حد التنبيه'};
 function mapHeader(hd){ hd=String(hd==null?'':hd).trim(); if(!hd||/صورة|image|afbeelding|foto|bild/i.test(hd)) return ''; for(const [k,r] of IMP_RX) if(r.test(hd)) return k; return ''; }
+function csvRead(buf){ let t=new TextDecoder('utf-8').decode(buf); if(t.includes('\uFFFD')) t=new TextDecoder('windows-1252').decode(buf); t=t.replace(/^\uFEFF/,'');
+  const l1=t.split(/\r?\n/).slice(0,6).join('\n'); const cnt=c=>(l1.match(new RegExp(c==='\t'?'\\t':'\\'+c,'g'))||[]).length; const d=[';',',','\t'].sort((a,b)=>cnt(b)-cnt(a))[0];
+  const rows=[]; let row=[],cur='',q=false;
+  for(let i=0;i<t.length;i++){ const c=t[i];
+    if(q){ if(c==='"'){ if(t[i+1]==='"'){ cur+='"'; i++; } else q=false; } else cur+=c; }
+    else if(c==='"') q=true; else if(c===d){ row.push(cur); cur=''; } else if(c==='\n'||c==='\r'){ if(c==='\r'&&t[i+1]==='\n') i++; row.push(cur); cur=''; rows.push(row); row=[]; } else cur+=c; }
+  if(cur!==''||row.length){ row.push(cur); rows.push(row); }
+  return [{name:'CSV',rows:rows.map(r=>r.map(v=>v===''?null:v))}]; }
 async function itemsImportPick(){
-  const f=document.createElement('input'); f.type='file'; f.accept='.xlsx';
-  f.onchange=async()=>{ const file=f.files[0]; if(!file) return; try{ const sheets=await xlsxRead(await file.arrayBuffer()); importDlg(sheets,file.name); }catch(e){ alert('تعذّرت قراءة الملف: '+e.message); } };
+  const f=document.createElement('input'); f.type='file'; f.accept='.xlsx,.csv,.txt';
+  f.onchange=async()=>{ const file=f.files[0]; if(!file) return; try{ const buf=await file.arrayBuffer(); const sheets=/\.(csv|txt)$/i.test(file.name)?csvRead(buf):await xlsxRead(buf); importDlg(sheets,file.name); }catch(e){ alert('تعذّرت قراءة الملف: '+e.message); } };
   f.click();
 }
 function importPrep(sheets,si){
@@ -519,17 +527,21 @@ function importPrep(sheets,si){
   const ni=map.map((m,i)=>m==='name'?i:-1).filter(i=>i>=0); if(ni.length>1){ const ar=ni.find(i=>/عرب|arab/i.test(heads[i]))??ni[0]; ni.forEach(i=>{ if(i!==ar) map[i]=''; }); }
   return {heads,map,data:sh.rows.slice(hr+1).filter(r=>r&&r.some(v=>v!=null&&v!==''))};
 }
-function importFindItem(rec){ return (rec.id&&db.items.find(i=>i.id===rec.id))||(rec.barcode&&db.items.find(i=>i.barcode===rec.barcode))||(rec.serial&&db.items.find(i=>i.serial===rec.serial))||null; }
+let _impIx=null;
+function impIndex(){ _impIx={id:new Map(),bc:new Map(),sr:new Map(),no:new Map()}; db.items.forEach(i=>impIdxAdd(i)); }
+function impIdxAdd(i){ if(!_impIx) return; if(i.id) _impIx.id.set(i.id,i); if(i.barcode) _impIx.bc.set(String(i.barcode),i); if(i.serial) _impIx.sr.set(String(i.serial),i); if(i.itemNo) _impIx.no.set(String(i.itemNo),i); }
+function importFindItem(rec){ if(!_impIx) impIndex(); return (rec.id&&_impIx.id.get(rec.id))||(rec.barcode&&_impIx.bc.get(String(rec.barcode)))||(rec.serial&&_impIx.sr.get(String(rec.serial)))||(rec.itemNo&&_impIx.no.get(String(rec.itemNo)))||null; }
 function importRecs(P,map){ return P.data.map(r=>{ const rec={}; map.forEach((k,i)=>{ if(!k) return; let v=r[i]; if(v==null||v==='') return;
-  if(k==='barcode'&&typeof v==='number') v=v.toFixed(0); if(k==='offerFrom'||k==='offerTo') v=xlDate(v); rec[k]=typeof v==='string'?v.trim():v; }); return rec; }).filter(r=>r.name||r.barcode||r.id); }
+  if(k==='barcode'&&typeof v==='number') v=v.toFixed(0); if(k==='offerFrom'||k==='offerTo') v=xlDate(v); if(typeof v==='string'){ v=v.trim(); if(k==='vat'){ const m=v.match(/(\d+(?:[.,]\d+)?)\s*%/); if(m) v=m[1]; } if(k==='name') v=v.replace(/^[.\s]+/,'').replace(/\s+/g,' '); } rec[k]=v; }); return rec; }).filter(r=>r.name||r.barcode||r.id); }
 function importDlg(sheets,fname){
-  let si=Math.max(0,sheets.findIndex(s=>/مواد|materi|product|artikel|items/i.test(s.name)&&!/شجر|tree/i.test(s.name))); let P=importPrep(sheets,si); window._impMap=P.map.slice();
+  let si=Math.max(0,sheets.findIndex(s=>/مواد|materi|product|artikel|items/i.test(s.name)&&!/شجر|tree/i.test(s.name))); let P=importPrep(sheets,si); window._impMap=P.map.slice(); impIndex(); window._impNl=/\.(csv|txt)$/i.test(fname);
   const draw=()=>{ const recs=importRecs(P,window._impMap); const nNew=recs.filter(r=>!importFindItem(r)).length;
     const body=`<div class="muted">الملف: <b dir="ltr">${esc(fname)}</b> — ${recs.length} صف: ${recs.length-nNew} تحديث، ${nNew} جديد</div>
     ${sheets.length>1?`<label class="f"><span>الورقة</span><select id="xi_sh">${sheets.map((s,i)=>`<option value="${i}" ${i===si?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>`:''}
     <div class="scroll" style="max-height:46vh"><table><tr><th>عمود الملف</th><th>يُربط بـ</th><th>مثال</th></tr>${P.heads.map((hd,i)=>`<tr><td>${esc(hd)}</td><td><select onchange="window._impMap[${i}]=this.value;window._impRedraw()">${Object.entries(IMP_LBL).map(([k,l])=>`<option value="${k}" ${window._impMap[i]===k?'selected':''}>${l}</option>`).join('')}</select></td><td class="muted">${esc(String((P.data[0]||[])[i]??'').slice(0,30))}</td></tr>`).join('')}</table></div>
+    <label class="f"><span><input type="checkbox" id="xi_nl" style="width:auto" ${window._impNl?'checked':''} onchange="window._impNl=this.checked"> أسماء المواد هولندية (احفظها كاسم هولندي، ثم ترجمها للعربية من زر 🌐 بصفحة المواد)</span></label>
     <label class="f"><span><input type="checkbox" id="xi_stock" style="width:auto" checked> تحديث الكمية في (${esc(whName(cu.wh))})</span></label>`;
-    modal('⬆ استيراد المواد من Excel',body,[{t:'استيراد',big:1,fn:()=>{ if(!window._impMap.includes('name')&&!window._impMap.includes('barcode')) {alert('اربط عمود الاسم أو الباركود');return false;} const r=importApply(importRecs(P,window._impMap),document.getElementById('xi_stock').checked); alert(`تم: ${r.add} مادة جديدة، ${r.upd} محدّثة`); if(view==='items') vItems(); }},{t:'إلغاء'}]);
+    modal('⬆ استيراد المواد من Excel / CSV',body,[{t:'استيراد',big:1,fn:()=>{ if(!window._impMap.includes('name')&&!window._impMap.includes('barcode')) {alert('اربط عمود الاسم أو الباركود');return false;} const r=importApply(importRecs(P,window._impMap),document.getElementById('xi_stock').checked); alert(`تم: ${r.add} مادة جديدة، ${r.upd} محدّثة`); if(view==='items') vItems(); }},{t:'إلغاء'}]);
     const s=document.getElementById('xi_sh'); if(s) s.onchange=()=>{ si=+s.value; P=importPrep(sheets,si); window._impMap=P.map.slice(); draw(); };
   };
   window._impRedraw=draw; draw();
@@ -539,15 +551,17 @@ function ensureCatPath(path){
   for(const n of parts){ let c=db.categories.find(x=>(x.parent||'')===parent&&x.name.toLowerCase()===n.toLowerCase()); if(!c){ c={id:uid(),name:n,parent,img:''}; db.categories.push(c); } parent=c.id; } return parent;
 }
 function importApply(recs,doStock){
-  let add=0,upd=0;
+  let add=0,upd=0; impIndex();
   recs.forEach(rec=>{ let it=importFindItem(rec); const isNew=!it; if(isNew){ it={id:uid(),stocks:{},stock:0,cat:'',unit:'قطعة',cost:0,price:0,min:0,bundles:[],img:'',vat:'',offerPrice:'',offerFrom:'',offerTo:''}; }
+    if(window._impNl&&rec.name!=null){ it.names=Object.assign({},it.names||{},{nl:String(rec.name)}); }
+    it.zd=1; it.zdt=Date.now();
     if(rec.name!=null) it.name=String(rec.name); if(!it.name) it.name=String(rec.barcode||''); if(rec.barcode!=null) it.barcode=String(rec.barcode); if(rec.itemNo!=null) it.itemNo=String(rec.itemNo);
     if(rec.unit!=null) it.unit=String(rec.unit); if(rec.price!=null) it.price=num(rec.price); if(rec.cost!=null) it.cost=num(rec.cost); if(rec.min!=null) it.min=num(rec.min);
     if(rec.offerPrice!=null) it.offerPrice=num(rec.offerPrice); if(rec.offerFrom!=null) it.offerFrom=String(rec.offerFrom); if(rec.offerTo!=null) it.offerTo=String(rec.offerTo);
     if(rec.vat!=null) it.vat=num(rec.vat); if(rec.bundles!=null) it.bundles=parseBundles(rec.bundles); if(rec.aisle!=null) it.aisle=String(rec.aisle); if(rec.shelf!=null) it.shelf=String(rec.shelf);
     if(rec.cat) it.cat=ensureCatPath(rec.cat);
     if(!it.serial) it.serial=rec.serial?String(rec.serial):nextSerial();
-    if(isNew) db.items.push(it);
+    if(isNew){ db.items.push(it); impIdxAdd(it); }
     if(doStock&&rec.stock!=null) adj(it,cu.wh,num(rec.stock)-stockIn(it,cu.wh));
     isNew?add++:upd++; });
   save(); return {add,upd};

@@ -2214,3 +2214,28 @@ function cminShow(){ if(document.getElementById('cmini')) return; const pos=db.s
   h.addEventListener('pointerup',()=>{ if(!d) return; d=null; db.settings.cminPos={x:m.offsetLeft,y:m.offsetTop}; save(); });
   cminUpdate(); }
 (function(){ const o=cartRender; cartRender=function(){ o.apply(this,arguments); try{ cminUpdate(); }catch(e){} }; const v=vCashier; vCashier=function(){ v.apply(this,arguments); try{ if(db.settings.cminOn) cminShow(); }catch(e){} }; })();
+
+/* ===== ترجمة أسماء المواد (هولندي ← عربي) لحساب زعفران: مجانية عبر خدمة الترجمة العامة، دفعات، قابلة للإيقاف والاستكمال ===== */
+let _trStop=false, _trBusy=false;
+const _hasAr=t=>/[\u0600-\u06FF]/.test(t||''), _hasLat=t=>/[A-Za-z]{2}/.test(t||'');
+const _trSrc=it=>{ const n=(it.names&&it.names.nl)||it.name||''; return String(n).replace(/^[.\s]+/,'').replace(/\s+/g,' ').trim(); };
+async function trBatch(arr){
+  const one=async(q)=>{ const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=nl&tl=ar&dt=t&q='+encodeURIComponent(q)); if(!r.ok) throw new Error('HTTP '+r.status); const j=await r.json(); return (j[0]||[]).map(x=>x[0]||'').join(''); };
+  try{ const out=(await one(arr.join('\n'))).split('\n').map(x=>x.trim()); if(out.length===arr.length&&out.every(Boolean)) return out; }catch(e){ if(/HTTP 429|Failed to fetch/.test(e.message)) throw e; }
+  const res=[]; for(const q of arr){ try{ res.push((await one(q)).trim()||''); }catch(e){ if(/HTTP 429|Failed to fetch/.test(e.message)) throw e; res.push(''); } } return res; }
+async function trNames(){
+  if(_trBusy) return; const todo=db.items.filter(i=>!(i.names&&i.names.ar)&&!_hasAr(i.name)&&_hasLat(_trSrc(i)));
+  if(!todo.length) return alert('كل المواد لها اسم عربي');
+  if(!confirm(`ترجمة ${todo.length} مادة من الهولندي إلى العربي؟ تحتاج إنترنت وقد تستغرق عدة دقائق، وتقدر توقفها وتكمل لاحقاً.`)) return;
+  _trBusy=true; _trStop=false; let done=0, fail='';
+  modal('🌐 ترجمة أسماء المواد للعربية','<div id="tr_p" style="font-size:20px;text-align:center;padding:20px">...</div>',[{t:'إيقاف',fn:()=>{ _trStop=true; return false; }}]);
+  const upd=()=>{ const p=document.getElementById('tr_p'); if(p) p.innerHTML=`${done} / ${todo.length}<div style="height:14px;background:#d8e2f2;border-radius:8px;margin-top:10px;overflow:hidden"><div style="height:100%;width:${Math.round(done/todo.length*100)}%;background:#2b8a3e"></div></div>${fail?`<div style="color:#c0392b;font-size:15px;margin-top:8px">${esc(fail)}</div>`:''}`; };
+  upd();
+  for(let k=0;k<todo.length&&!_trStop;k+=30){
+    const part=todo.slice(k,k+30);
+    try{ const out=await trBatch(part.map(_trSrc)); part.forEach((it,j)=>{ if(out[j]){ it.names=Object.assign({},it.names||{}); if(!it.names.nl&&_hasLat(it.name)) it.names.nl=_trSrc(it); it.names.ar=out[j]; it.zd=1; it.zdt=Date.now(); } }); done+=part.length; }
+    catch(e){ fail='توقفت الترجمة: '+e.message+' — أعد المحاولة لاحقاً لتكمل من حيث توقفت'; break; }
+    if((k/30)%10===9) save(); upd(); await new Promise(r=>setTimeout(r,350)); }
+  save(); upd(); _trBusy=false; closeModalSafe(fail?fail:(_trStop?'توقفت الترجمة. اضغط الزر مرة ثانية لتكمل.':'انتهت الترجمة. ✅')); if(typeof view!=='undefined'&&view==='items'&&typeof vItems==='function') vItems(); }
+function closeModalSafe(msg){ try{ closeModal(); }catch(e){} setTimeout(()=>alert(msg),100); }
+(function(){ const o=itBar; itBar=function(){ o(); const b=document.getElementById('itbar'); if(b) b.insertAdjacentHTML('beforeend','<button onclick="trNames()">🌐 ترجمة الأسماء للعربية</button>'); }; })();
