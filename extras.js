@@ -1925,8 +1925,8 @@ function dWrap(l,html){ return html+(l.dn?`<div class="rs" style="font-size:10px
 function bcDepPair(bc,id,dp){ const o=db.items.filter(x=>x.barcode===bc&&x.id!==id); if(o.length!==1) return false; return (num(o[0].deposit)>0)!==(dp>0); }
 
 (function(){ const o=cashierAdd; cashierAdd=function(it,qty){ if(it&&it.askQty&&(qty===undefined||qty===1)&&!window._aqGo){
-  modal('♻ '+it.name+' — '+fmt(curPrice(it))+cur(),`<label class="f"><span>اكتب العدد</span><input id="aq_n" inputmode="numeric" style="font-size:28px;text-align:center" autofocus></label>`,[{t:'إضافة',big:1,fn:()=>{ const n=Math.round(num(val('aq_n'))); if(!(n>0)){ return false; } window._aqGo=1; try{ o(it,n); }finally{ window._aqGo=0; } }},{t:'إلغاء'}]);
-  setTimeout(()=>{ const e=document.getElementById('aq_n'); if(e){ e.focus(); e.onkeydown=ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); const b=document.querySelector('#mfoot button.big'); if(b) b.click(); } }; } },50);
+  modal('♻ '+it.name+' — '+fmt(curPrice(it))+cur(),`<div class="f"><span>اكتب العدد</span>${qtyBox("aq_n","")}</div>`,[{t:'إضافة',big:1,fn:()=>{ const n=Math.round(num(val('aq_n'))); if(!(n>0)){ return false; } window._aqGo=1; try{ o(it,n); }finally{ window._aqGo=0; } }},{t:'إلغاء'}]);
+  setTimeout(()=>{ const e=document.getElementById('aq_n'); if(e){ e.focus(); qbPad('aq_n'); e.onkeydown=ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); const b=document.querySelector('#mfoot button.big'); if(b) b.click(); } }; } },50);
   return; }
   return o.apply(this,arguments); }; })();
 
@@ -2083,9 +2083,20 @@ var DEP_LOGO='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAADICAYAAACtWK6e
 var DEP_ICON='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#2e9e4f" stroke-width="6"/><g fill="none" stroke="#2e9e4f" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M34 40 L50 14 L66 40"/><path d="M72 52 L86 76 L58 78"/><path d="M42 78 L14 76 L28 52"/></g><g fill="#2e9e4f"><path d="M26 46 l16 -2 l-6 -12z"/><path d="M80 58 l-14 8 l12 8z"/><path d="M50 86 l12 -12 l-24 0z"/></g></svg>');
 function depQuickDlg(){
   const last=num(localStorage.getItem('mbg_depv'))||0.15;
-  modal('♻ '+esc(depName()),`<div class="bar"><button onclick="document.getElementById('dq_v').value='0.15'">0.15</button><button onclick="document.getElementById('dq_v').value='0.25'">0.25</button></div><label class="f"><span>مبلغ ${esc(depName())} للعبوة</span><input id="dq_v" type="number" step="0.01" value="${last}"></label><label class="f"><span>العدد</span><input id="dq_n" type="number" min="1" value="1" style="font-size:28px"></label>`,
+  modal('♻ '+esc(depName()),`<div class="bar"><button onclick="document.getElementById('dq_v').value='0.15'">0.15</button><button onclick="document.getElementById('dq_v').value='0.25'">0.25</button></div><label class="f"><span>مبلغ ${esc(depName())} للعبوة</span><input id="dq_v" type="number" step="0.01" value="${last}"></label><div class="f"><span>العدد</span>${qtyBox("dq_n","1")}</div>`,
    [{t:'إضافة',big:1,fn:()=>{ const d=num(val('dq_v')), n=num(val('dq_n')); if(!(d>0)||!(n>0)){ alert('اكتب المبلغ والعدد'); return false; } try{localStorage.setItem('mbg_depv',d);}catch(e){} doneSale=null;
      const ex=cart.findIndex(l=>l.solo&&Math.abs(l.price-d)<0.005); if(ex>=0) cart[ex].qty=r3(cart[ex].qty+n); else cart.push({dep:true,solo:true,name:depName(),qty:n,price:d,cost:d,vat:0,manual:true,noOffer:true,cl:false}); sel=cart.length-1; cartRender(); const s=$('#scan'); if(s) s.focus(); }},{t:'إلغاء'}]);
-  setTimeout(()=>{ const e=document.getElementById('dq_n'); if(e){ e.focus(); e.select(); e.addEventListener('keydown',ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); document.querySelector('#mfoot button').click(); } }); } },60);
+  setTimeout(()=>{ const e=document.getElementById('dq_n'); if(e){ e.focus(); e.select(); qbPad('dq_n'); e.addEventListener('keydown',ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); document.querySelector('#mfoot button').click(); } }); } },60);
 }
 (function(){ const o=tilesRender; tilesRender=function(){ const r=o.apply(this,arguments); try{ if(depOn()&&!cashCat){ const it=document.querySelector('#pgrid .pitems'); if(it) it.insertAdjacentHTML('beforeend',`<div class="pt" style="background:#e8f0fc;color:#1b4fa8" onclick="depQuickDlg()"><img src="${depName()==='Statiegeld'?DEP_LOGO:DEP_ICON}" style="object-fit:contain;padding:2px 2px 20px"><span dir="auto">${esc(depName())}</span></div>`); } }catch(e){} return r; }; })();
+
+
+/* ===== مربع كمية: + على اليمين و − على اليسار، ولوحة أرقام مثل الآلة الحاسبة عند الضغط ===== */
+(function(){const st=document.createElement('style');st.textContent='.qbx{display:flex;gap:6px;direction:ltr;align-items:stretch}.qbx button{width:64px;font-size:34px;font-weight:bold;border-radius:12px}.qbx input{flex:1;min-width:0;font-size:32px;text-align:center;border:2px solid #3b78d8;border-radius:12px}.qpad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;direction:ltr}.qpad button{font-size:28px;min-height:54px;border-radius:12px}';document.head.appendChild(st);})();
+function qtyBox(id,v){ return `<div class="qbx"><button type="button" onclick="qbStep('${id}',-1)">−</button><input id="${id}" type="text" inputmode="none" autocomplete="off" value="${v}" onclick="qbPad('${id}')" onfocus="this.select()"><button type="button" onclick="qbStep('${id}',1)">+</button></div><div id="${id}_pad"></div>`; }
+function qbStep(id,d){ const e=document.getElementById(id); if(!e) return; const n=Math.max(0,Math.round(num(e.value))+d); e.value=n||''; e.select&&e.select(); window['_qf_'+id]=true; }
+function qbPad(id){ const p=document.getElementById(id+'_pad'), e=document.getElementById(id); if(!p||!e||p.innerHTML) return; window['_qf_'+id]=true;
+  p.innerHTML='<div class="qpad">'+[7,8,9,4,5,6,1,2,3,'⌫',0,'C'].map(k=>`<button type="button" onclick="qbKey('${id}','${k}')">${k}</button>`).join('')+'</div>'; }
+function qbKey(id,k){ const e=document.getElementById(id); if(!e) return; let v=window['_qf_'+id]?'':String(e.value||''); window['_qf_'+id]=false;
+  if(k==='⌫') v=String(e.value||'').slice(0,-1); else if(k==='C') v=''; else v=(v+k).replace(/^0+(?=\d)/,'').slice(0,5);
+  e.value=v; }
