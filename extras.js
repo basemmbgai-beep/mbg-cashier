@@ -2113,3 +2113,21 @@ function qbPad(id){ const p=document.getElementById(id+'_pad'), e=document.getEl
 function qbKey(id,k){ const e=document.getElementById(id); if(!e) return; let v=window['_qf_'+id]?'':String(e.value||''); window['_qf_'+id]=false;
   if(k==='⌫') v=String(e.value||'').slice(0,-1); else if(k==='C') v=''; else v=(v+k).replace(/^0+(?=\d)/,'').slice(0,5);
   e.value=v; }
+
+/* ===== شجرة التصنيفات: + / − للطي والفتح، وسحب وإفلات لنقل أي قسم داخل أي قسم ===== */
+var _catCol=(function(){ try{ return new Set(JSON.parse(localStorage.getItem('mbg_catcol')||'[]')); }catch(e){ return new Set(); } })();
+function _catColSave(){ try{ localStorage.setItem('mbg_catcol',JSON.stringify([..._catCol])); }catch(e){} }
+function ctTog(id,ev){ if(ev) ev.stopPropagation(); if(_catCol.has(id)) _catCol.delete(id); else _catCol.add(id); _catColSave(); treeRender(); }
+function ctAll(open){ _catCol=new Set(open?[]:db.categories.filter(c=>db.categories.some(x=>x.parent===c.id)).map(c=>c.id)); _catColSave(); treeRender(); }
+var _dragCat=null;
+function ctDrop(target,ev){ ev.preventDefault(); ev.stopPropagation(); const id=_dragCat; _dragCat=null; document.querySelectorAll('#tree .dov').forEach(x=>x.classList.remove('dov'));
+  const c=db.categories.find(x=>x.id===id); if(!c||c.id===target||(c.parent||'')===target) return;
+  if(target){ let p=db.categories.find(x=>x.id===target); while(p){ if(p.id===id) return alert('لا يمكن نقل القسم داخل أحد فروعه'); p=db.categories.find(x=>x.id===p.parent); } }
+  c.parent=target; c.zd=1; c.zdt=Date.now(); if(target) _catCol.delete(target); _catColSave(); save(); treeRender(); if(typeof posToast==='function') posToast('تم نقل «'+c.name+'»'); }
+(function(){const st=document.createElement('style');st.textContent='#tree .tg{display:inline-block;width:20px;height:20px;line-height:18px;text-align:center;border:1px solid #6b8bbf;border-radius:4px;background:#fff;font-weight:bold;margin-left:4px;cursor:pointer}#tree .tgs{display:inline-block;width:24px}#tree .dov{outline:2px dashed #2f6fd8;background:#dce9ff}#tree [draggable=true]{cursor:grab}';document.head.appendChild(st);})();
+treeRender=function(){
+  const walk=parent=>{ const ch=db.categories.filter(c=>(c.parent||'')===parent); if(!ch.length) return '';
+    return '<ul>'+ch.map(c=>{ const has=db.categories.some(x=>x.parent===c.id), col=_catCol.has(c.id);
+      return `<li><div class="${c.id===selCat?'on':''}" draggable="true" ondragstart="_dragCat='${c.id}';event.dataTransfer.setData('text/plain','${c.id}')" ondragover="event.preventDefault();this.classList.add('dov')" ondragleave="this.classList.remove('dov')" ondrop="ctDrop('${c.id}',event)" onclick="selCat='${c.id}';vItems()">${has?`<span class="tg" onclick="ctTog('${c.id}',event)">${col?'+':'−'}</span>`:'<span class="tgs"></span>'}📁 ${esc(c.name)}</div>${col?'':walk(c.id)}</li>`; }).join('')+'</ul>'; };
+  $('#tree').innerHTML=`<div class="bar" style="margin:0 0 4px"><button onclick="ctAll(true)">+ فتح الكل</button><button onclick="ctAll(false)">− طي الكل</button></div><ul><li><div class="${selCat===''?'on':''}" ondragover="event.preventDefault();this.classList.add('dov')" ondragleave="this.classList.remove('dov')" ondrop="ctDrop('',event)" onclick="selCat='';vItems()">كل المواد <span class="muted" style="font-size:11px">(أفلت هنا = قسم رئيسي)</span></div></li></ul>`+walk('');
+};
