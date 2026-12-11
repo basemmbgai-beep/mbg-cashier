@@ -122,5 +122,10 @@ function setupUpdater(win) {
   ipcMain.handle('upd:check', () => { check(); return true; });
   ipcMain.handle('upd:install', () => { au.quitAndInstall(false, true); });
 }
-app.whenReady().then(() => { createWindow(); setupUpdater(BrowserWindow.getAllWindows()[0]); });
+const _gotLock = app.requestSingleInstanceLock();
+if (!_gotLock) { app.quit(); }
+else {
+  app.on('second-instance', () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } });
+  app.whenReady().then(() => { createWindow(); setupUpdater(BrowserWindow.getAllWindows()[0]); });
+}
 app.on('window-all-closed', () => app.quit());
