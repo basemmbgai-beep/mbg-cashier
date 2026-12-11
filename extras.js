@@ -2177,6 +2177,17 @@ function laySeed(silent){
     const g={id:uid(),name:c.name,color:c.color||'',img:c.img||'',parent:'',cells:{}}; nodes.push(g);
     const subs=db.categories.filter(x=>x.parent===c.id).slice(0,L.rows);
     if(subs.length){ subs.forEach(sc=>{ const n={id:uid(),name:sc.name,color:sc.color||'',img:sc.img||'',parent:g.id,cells:{}}; fill(n,catDescendants(sc.id)); nodes.push(n); }); } else fill(g,catDescendants(c.id)); });
-  L.nodes=nodes; L.on=true; L.seeded=true; layG=home.id; layS=hs[0].id; save();
+  L.nodes=nodes; L.on=true; L.seeded=true; L.fruitDone=true; layFruit(); layG=home.id; layS=hs[0].id; save();
   if(!silent){ layEdit(); } if(typeof tilesRender==='function') tilesRender(); }
-(function(){ const o=tilesRender; tilesRender=function(){ try{ const L=layCfg(); if(!L.seeded&&!L.nodes.length&&view==='cashier'){ L.seeded=true; laySeed(true); } }catch(e){} return o.apply(this,arguments); }; })();
+function layFruit(){
+  const L=layCfg(); if(L.nodes.some(n=>!n.parent&&n.name==='الفواكه')) return;
+  const find=(re)=>db.items.find(i=>re.test((i.name||'')+' '+Object.values(i.names||{}).join(' ')));
+  const mk=(re,name,ar)=>find(re)||layEnsureItem(name,ar,9);
+  const banana=db.items.find(i=>/^(bananen?|موز)$/i.test((i.name||'').trim()))||mk(/\bbanan(en)?\b(?!.*pak)|^موز$/i,'Bananen','موز');
+  const bpak=db.items.find(i=>/banan.*pak|موز\s*باك/i.test((i.name||'')+' '+Object.values(i.names||{}).join(' ')))||layEnsureItem('Bananen pak','موز باك',9);
+  const royal=find(/royal|ملكي/i)||layEnsureItem('Appel Royal','تفاح ملكي',9);
+  const g={id:uid(),name:'الفواكه',color:'#2e9e4f',img:'',parent:'',cells:{}}; L.nodes.push(g);
+  const hs=[1,2,3,4,5,6,7].map(n=>({id:uid(),name:'فواكه '+n,color:'',img:'',parent:g.id,cells:{}})); hs.forEach(x=>L.nodes.push(x));
+  [banana,bpak,royal].forEach((it,k)=>{ hs[0].cells['0,'+k]={itemId:it.id,label:'',color:'',img:''}; });
+  const groups=L.nodes.filter(n=>!n.parent).length; if(L.rows<groups) L.rows=Math.min(12,groups); save(); }
+(function(){ const o=tilesRender; tilesRender=function(){ try{ const L=layCfg(); if(!L.seeded&&!L.nodes.length&&view==='cashier'){ L.seeded=true; laySeed(true); } if(L.seeded&&L.on&&!L.fruitDone&&view==='cashier'){ L.fruitDone=true; layFruit(); } }catch(e){} return o.apply(this,arguments); }; })();
