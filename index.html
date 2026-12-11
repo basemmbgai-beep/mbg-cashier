@@ -629,7 +629,8 @@ const val=id=>document.getElementById(id).value;
 /* ============ التنقل ============ */
 const views={cashier:'الكاشير',sales:'فواتير المبيعات',purchases:'فواتير الشراء',items:'المواد والتصنيفات',parties:'الزبائن والموردون',expenses:'المصاريف',payroll:'الرواتب',shifts:'الورديات',reports:'التقارير',settings:'الإعدادات'};
 const PERMS={cashier:['cashier','sales'],accountant:['cashier','sales','purchases','items','parties','expenses','payroll','shifts','reports'],manager:Object.keys(views)};
-const can=v=>(PERMS[(cu&&cu.role)||'manager']||[]).includes(v);
+const can=v=>{ if(v==='cashier') return true; const base=(cu&&Array.isArray(cu.perms))?cu.perms:(PERMS[(cu&&cu.role)||'manager']||[]); if(!base.includes(v)) return false;
+  const sy=db&&db.settings&&db.settings.sync; if(sy&&sy.role==='client'&&Array.isArray(sy.dperm)&&!sy.dperm.includes(v)) return false; return true; };
 let view='cashier';
 function nav(v){ if(!can(v)) return; view=v; camStop(); renderTop(); renderView(); }
 function renderTop(){

@@ -64,12 +64,13 @@ function userForm(id){
    <label class="f" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="u_sim" ${u.noSim?'':'checked'} style="width:auto"><span>يظهر له زر «🔎 مواد مشابهة» (مقارنة وتوحيد الأسعار)</span></label>`,
    [{t:'حفظ',big:1,fn:()=>{
      const n=val('u_n').trim(), un=val('u_u').trim().toLowerCase(), pw=val('u_p'), pin=val('u_pin').trim(), card=val('u_card').trim(), nfc=val('u_nfc').trim();
+     const cpOn=document.getElementById('u_cpon'), cpSel=cpOn&&cpOn.checked?[...document.querySelectorAll('.u_cpv:checked')].map(x=>x.value):null;
      if(!n||!un){alert('أكمل الاسم واسم الدخول');return false;} if(un===db.account.email||db.users.some(x=>x.username===un&&x.id!==id)){alert('اسم الدخول مستخدم');return false;}
      if(!id&&pw.length<4&&!pin){alert('كلمة السر 4 أحرف على الأقل');return false;}
      if(pin&&!/^\d{4,8}$/.test(pin)){alert('الرقم السري أرقام فقط (4 إلى 8)');return false;}
      const tk=t=>normTok(t); const dup=db.users.find(x=>x.id!==id&&((card&&x.card&&tk(x.card)===tk(card))||(nfc&&x.nfc&&tk(x.nfc)===tk(nfc))));
      if(dup){alert('الكرت أو مفتاح NFC مستخدم لمستخدم آخر: '+dup.name);return false;}
-     (async()=>{ const o=id?u:{id:uid()}; const pf=document.getElementById('u_ph')&&document.getElementById('u_ph').files[0]; if(pf) o.photo=await denImgFile(pf); Object.assign(o,{name:n,username:un,role:val('u_r'),wh:val('u_w'),card,nfc,lang:val('u_l'),noSim:!document.getElementById('u_sim').checked});
+     (async()=>{ const o=id?u:{id:uid()}; const pf=document.getElementById('u_ph')&&document.getElementById('u_ph').files[0]; if(pf) o.photo=await denImgFile(pf); Object.assign(o,{name:n,username:un,role:val('u_r'),wh:val('u_w'),card,nfc,lang:val('u_l'),noSim:!document.getElementById('u_sim').checked}); if(cpOn){ if(cpSel) o.perms=cpSel; else delete o.perms; }
        if(pw){o.salt=newSalt(); o.hash=await hashPass(pw,o.salt);} else if(!id){o.salt=newSalt(); o.hash=await hashPass(genCard(),o.salt);}
        if(pin){o.pinSalt=newSalt(); o.pinHash=await hashPass(pin,o.pinSalt);} if(!id) db.users.push(o); save(); vSettings(); })();
    }},{t:'إلغاء'}]); }
@@ -1701,19 +1702,50 @@ function syIngest(b){
   save(); if(n&&typeof posToast==='function') posToast('وصلت '+n+' فاتورة من '+(dev.name||'جهاز فرعي'));
   return {ok:true,ack,mv:c.mv};
 }
+const SY_VIEWS=['sales','purchases','items','parties','expenses','payroll','shifts','reports','settings'];
+const SY_VN={sales:'فواتير المبيعات',purchases:'فواتير الشراء',items:'المواد والتصنيفات',parties:'الزبائن والموردون',expenses:'المصاريف',payroll:'الرواتب',shifts:'الورديات',reports:'التقارير',settings:'الإعدادات'};
+function syGate(did,name,idx){
+  const c=syCfg(); c.reg=c.reg||{}; if(!did) return {ok:false,err:'old-version'};
+  let r=c.reg[did]; if(!r){ r=c.reg[did]={name:name||'جهاز',idx:idx||0,status:'pending',perms:null,first:nowStr(),last:nowStr()}; save(); setTimeout(()=>{ try{ syPendingNotify(did); }catch(e){} },50); }
+  r.last=nowStr(); if(name) r.name=name; if(idx) r.idx=idx;
+  if(r.status==='pending') return {ok:false,err:'pending'}; if(r.status==='blocked') return {ok:false,err:'blocked'}; return null; }
 window.syncServe=async function(url,body){
   const c=syCfg(); if(c.role!=='main') return {ok:false,err:'not-main'};
+  const [path,qs]=String(url||'').split('?'); const q=new URLSearchParams(qs||'');
   let b={}; try{ b=body?JSON.parse(body):{}; }catch(e){}
+  const dev=b.dev||{}; const did=q.get('d')||dev.did, nm=q.get('n')||dev.name, ix=num(q.get('i')||dev.idx);
   syCheck();
-  if(url==='/ping'||url==='/ver') return {ok:true,mv:c.mv,t:Date.now(),shop:db.settings.company};
-  if(url==='/pull'){ const d={}; SY_MK.forEach(k=>d[k]=db[k]); d.settings=syMasterSettings(); return {ok:true,mv:c.mv,data:d}; }
-  if(url==='/push') return syIngest(b);
+  if(path==='/ping') return {ok:true,mv:c.mv,t:Date.now(),shop:db.settings.company};
+  const g=syGate(did,nm,ix); if(g) return Object.assign({mv:c.mv,shop:db.settings.company},g);
+  const rg=c.reg[did]; const perms=Array.isArray(rg.perms)?rg.perms:SY_VIEWS.slice(0,0).concat(['sales','items','parties']);
+  if(path==='/ver') return {ok:true,mv:c.mv,t:Date.now(),shop:db.settings.company,perms};
+  if(path==='/pull'){ const d={}; SY_MK.forEach(k=>d[k]=db[k]); d.settings=syMasterSettings(); return {ok:true,mv:c.mv,data:d,perms}; }
+  if(path==='/push'){ const r=syIngest(b); return r; }
   return {ok:false,err:'unknown'};
 };
+function syPendingNotify(did){
+  const c=syCfg(), r=(c.reg||{})[did]; if(!r||r.status!=='pending') return;
+  if(typeof posToast==='function') posToast('🔔 جهاز جديد يطلب الربط: '+r.name);
+  const m=document.getElementById('modal'); if(m&&m.style.display==='flex') return;
+  modal('🔔 طلب ربط جهاز جديد',`<div style="font-size:18px;text-align:center;padding:12px">الجهاز <b>${esc(r.name)}</b> يطلب الاتصال بهذا الجهاز الرئيسي.<br><span class="muted">وقت الطلب: ${esc(r.first)}</span></div><div class="muted">إذا لم تكن تعرف هذا الجهاز اضغط «رفض».</div>`,
+    [{t:'✅ موافقة وتحديد الصلاحيات',big:1,fn:()=>{ setTimeout(()=>syDevPerms(did),50); }},{t:'⛔ رفض',fn:()=>{ r.status='blocked'; save(); }},{t:'لاحقاً'}]);
+}
+function syDevPerms(did){
+  const c=syCfg(), r=c.reg[did]; if(!r) return; const cur=Array.isArray(r.perms)?r.perms:['sales','items','parties'];
+  modal('⚙ صلاحيات الجهاز: '+r.name,`<div class="muted" style="margin-bottom:6px">ما يستطيع هذا الجهاز رؤيته وفتحه. (الكاشير مسموح دائماً). هذه صلاحيات الجهاز، ويضاف لها صلاحيات كل مستخدم: المستخدم لا يتجاوز صلاحيات الجهاز.</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px">${SY_VIEWS.map(v=>`<label style="display:flex;gap:8px;align-items:center;background:#f1f5fb;border:1px solid #bcd;border-radius:10px;padding:10px"><input type="checkbox" class="dp_v" value="${v}" style="width:auto" ${cur.includes(v)?'checked':''}> ${SY_VN[v]}</label>`).join('')}</div>`,
+    [{t:r.status==='approved'?'حفظ':'✅ موافقة وحفظ',big:1,fn:()=>{ r.perms=[...document.querySelectorAll('.dp_v:checked')].map(x=>x.value); r.status='approved'; save(); setTimeout(syDlg,50); }},{t:'إلغاء'}]);
+}
+function syDevAct(did,act){ const c=syCfg(), r=(c.reg||{})[did]; if(!r) return;
+  if(act==='perms') return syDevPerms(did);
+  if(act==='approve') return syDevPerms(did);
+  if(act==='block'){ r.status='blocked'; } else if(act==='unblock'){ r.status='pending'; } else if(act==='del'){ if(!confirm('حذف هذا الجهاز من القائمة؟ سيحتاج موافقة جديدة إذا حاول الاتصال.')) return; delete c.reg[did]; }
+  save(); syDlg(); }
 
 /* ---- الجهاز الفرعي ---- */
 async function syFetch(path,body){
-  const c=syCfg(); const base=(/^https?:/.test(c.url)?c.url:'http://'+c.url).replace(/\/+$/,''); const url=base+path;
+  const c=syCfg(); if(!c.did){ c.did='d'+uid()+Date.now().toString(36); save(); }
+  path+=(path.includes('?')?'&':'?')+'d='+encodeURIComponent(c.did)+'&n='+encodeURIComponent(c.name||'')+'&i='+(c.idx||0); const base=(/^https?:/.test(c.url)?c.url:'http://'+c.url).replace(/\/+$/,''); const url=base+path;
   try{
     if(window.api&&window.api.syncFetch){ const r=await window.api.syncFetch({url,method:body?'POST':'GET',token:c.token,body:body?JSON.stringify(body):undefined,timeout:7000}); return r&&r.ok&&r.status===200?r.json:null; }
     const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),7000);
@@ -1745,14 +1777,14 @@ async function syApply(auto){
   db.items.forEach(i=>{ if(!i.stocks){ i.stocks={}; i.stocks[db.warehouses[0].id]=num(i.stock); } });
   if(keepId){ const u=db.users.find(x=>x.id===keepId); if(u){ cu=u; cu.wh=wh||cu.wh; } }
   (typeof cart!=='undefined'?cart:[]).forEach(l=>{ if(!l.cl||l.manual||l.retOf||l.vid||l.qty<0) return; const it=itemById(l.itemId); if(!it) return; l.price=curPrice(it); l.lp=num(it.price); l.cost=it.cost; l.vat=itemVat(it); l.fz=false; delete l.np; });
-  c.applied=r.mv; syUpd=0; save(); syUI();
+  c.applied=r.mv; if(Array.isArray(r.perms)) c.dperm=r.perms; syUpd=0; save(); syUI();
   try{ if(view==='cashier'&&typeof cartRender==='function') cartRender(); else if(typeof nav==='function'&&view) nav(view); }catch(e){}
   if(!auto&&typeof posToast==='function') posToast('تم تحديث البيانات من الجهاز الرئيسي');
   return true;
 }
 async function syTick(){
   const c=syCfg(); if(c.role!=='client'||syBusy) return; syBusy=true;
-  try{ const v=await syFetch('/ver'); syOn=!!(v&&v.ok);
+  try{ const v=await syFetch('/ver'); syOn=!!(v&&v.ok); c.state=v?(v.ok?'ok':(v.err||'err')):(c.state==='pending'||c.state==='blocked'?c.state:'off'); if(v&&v.ok&&Array.isArray(v.perms)){ if(JSON.stringify(c.dperm)!==JSON.stringify(v.perms)){ c.dperm=v.perms; save(); try{ if(!can(view)&&typeof nav==='function') nav('cashier'); }catch(e){} } }
     if(syOn){ await syPush(); if(v.mv>(c.applied||0)){ if(!c.applied) await syApply(true); else syUpd=v.mv; } else syUpd=0; }
     syUI();
   }finally{ syBusy=false; }
@@ -1773,7 +1805,12 @@ function syUI(){
   if(c.role==='client'&&!syOn){ msg=(msg?msg+' · ':'')+'🟠 غير متصل بالجهاز الرئيسي'+(pend?' — '+pend+' بانتظار الإرسال':''); col=col||'#d9730d'; }
   else if(c.role==='client'&&pend){ msg=(msg?msg+' · ':'')+'⏳ جاري إرسال '+pend; col=col||'#2b6cb0'; }
   s.style.display=msg?'block':'none'; s.textContent=msg; s.style.background=col||'#444';
+  let ov=document.getElementById('syWait'); const st=c.role==='client'?c.state:'';
+  if(st==='pending'||st==='blocked'||st==='old-version'){ if(!ov){ ov=document.createElement('div'); ov.id='syWait'; ov.style.cssText='position:fixed;inset:0;z-index:9500;background:rgba(20,30,50,.94);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;font-family:Segoe UI,Tahoma,Arial,sans-serif;padding:20px'; document.body.appendChild(ov); }
+    ov.innerHTML=`<div style="font-size:64px">${st==='blocked'?'⛔':'⏳'}</div><div style="font-size:26px;font-weight:bold">${st==='blocked'?'تم حظر هذا الجهاز من الجهاز الرئيسي':st==='old-version'?'الجهاز الرئيسي يحتاج تحديثاً لنفس الإصدار':'بانتظار موافقة الجهاز الرئيسي'}</div><div style="font-size:17px;opacity:.85">${st==='pending'?'تم إرسال طلب الربط باسم «'+esc(c.name||'')+'». وافق عليه من الجهاز الرئيسي (الأجهزة والمزامنة).':''}</div><button style="font-size:18px;padding:10px 22px;border-radius:12px" onclick="syWaitCancel()">إلغاء الربط والعمل كجهاز مستقل</button>`; }
+  else if(ov) ov.remove();
 }
+function syWaitCancel(){ const c=syCfg(); c.role=''; c.state=''; save(); const o=document.getElementById('syWait'); if(o) o.remove(); syUI(); }
 window.addEventListener('online',()=>{ syUI(); try{ syTick(); }catch(e){} });
 window.addEventListener('offline',syUI);
 setInterval(()=>{ try{ if(db) syUI(); }catch(e){} },5000);
@@ -1797,21 +1834,24 @@ function pinAsk(amt,ok){
 /* ---- نافذة الإعدادات ---- */
 async function syDlg(){
   const c=syCfg(); let ips=[]; try{ if(window.api&&api.syncIps) ips=await api.syncIps(); }catch(e){}
-  const devs=Object.entries(c.devs||{}).map(([i,d])=>`<tr><td>${i}</td><td>${esc(d.name||'')}</td><td>${esc(d.last||'')}</td></tr>`).join('');
+  const ST={pending:['⏳ بانتظار الموافقة','#d9730d'],approved:['✅ مفعّل','#2b8a3e'],blocked:['⛔ محظور','#c0392b']};
+  const devs=Object.entries(c.reg||{}).map(([did,d])=>{ const s=ST[d.status]||ST.pending; return `<tr><td>${esc(d.name||'')}</td><td style="color:${s[1]};font-weight:bold">${s[0]}</td><td>${esc(d.last||'')}</td><td>${d.status==='approved'?`<button onclick="syDevAct('${did}','perms')">⚙ صلاحيات</button> <button onclick="syDevAct('${did}','block')">⛔ حظر</button>`:d.status==='blocked'?`<button onclick="syDevAct('${did}','unblock')">↩ رفع الحظر</button>`:`<button class="big" onclick="syDevAct('${did}','approve')">✅ موافقة</button> <button onclick="syDevAct('${did}','block')">⛔ رفض</button>`} <button onclick="syDevAct('${did}','del')">🗑</button></td></tr>`; }).join('');
+  let di=null; try{ if(window.api&&api.dataInfo) di=await api.dataInfo(); }catch(e){}
   modal('🔗 الأجهزة والمزامنة',`
     <label class="f"><span>دور هذا الجهاز</span><select id="sy_r"><option value="" ${!c.role?'selected':''}>مستقل (جهاز واحد)</option><option value="main" ${c.role==='main'?'selected':''}>رئيسي (فيه كل البيانات)</option><option value="client" ${c.role==='client'?'selected':''}>فرعي (يسحب من الرئيسي)</option></select></label>
     <div id="sy_m" style="display:${c.role==='main'?'block':'none'}"><div class="bar"><label class="f"><span>المنفذ</span><input id="sy_p" type="number" value="${c.port||8765}" style="width:90px"></label><label class="f"><span>رمز الاقتران</span><input id="sy_t1" value="${esc(c.token||String(Math.floor(100000+Math.random()*900000)))}" style="width:120px"></label></div>
       <div class="muted">عنوان هذا الجهاز لإدخاله في الأجهزة الفرعية: <b dir="ltr">${ips.length?ips.map(x=>esc(x+':'+(c.port||8765))).join(' &nbsp; '):'(يظهر داخل البرنامج المثبّت)'}</b></div>
-      ${devs?`<table style="margin-top:6px"><tr><th>رقم</th><th>الجهاز</th><th>آخر اتصال</th></tr>${devs}</table>`:''}</div>
+      <div class="muted" style="margin-top:6px">الأجهزة الفرعية لا تعمل إلا بعد موافقتك هنا، وتحدد لكل جهاز ما يراه.</div>${devs?`<table style="margin-top:6px"><tr><th>الجهاز</th><th>الحالة</th><th>آخر اتصال</th><th></th></tr>${devs}</table>`:'<div class="muted" style="margin-top:6px">لا توجد أجهزة فرعية بعد.</div>'}</div>
     <div id="sy_c" style="display:${c.role==='client'?'block':'none'}"><div class="bar"><label class="f"><span>عنوان الرئيسي (مثال 192.168.1.10:8765)</span><input id="sy_u" value="${esc(c.url||'')}" dir="ltr"></label><label class="f"><span>الرمز</span><input id="sy_t2" value="${esc(c.token||'')}" style="width:110px"></label></div>
       <div class="bar"><label class="f"><span>رقم هذا الجهاز (1–9)</span><input id="sy_i" type="number" min="1" max="9" value="${c.idx||1}" style="width:80px"></label><label class="f"><span>اسم الجهاز</span><input id="sy_n" value="${esc(c.name||'')}" placeholder="مثال: كاشير 2"></label><button onclick="syTest()">اختبار الاتصال</button></div>
       <div class="muted">⚠ الجهاز الفرعي يأخذ المواد والأسعار والعملاء من الرئيسي. عدّل المواد من الرئيسي فقط. أرقام فواتير هذا الجهاز تبدأ برقمه (مثال الجهاز 2 ← S200001).</div></div>
+    ${di?`<hr><div><b>💾 مكان حفظ البيانات في هذا الجهاز</b> <span class="muted">(الحسابات، المواد، الفواتير، الصور… كلها)</span><div dir="ltr" style="background:#eef3fb;border:1px solid #bcd;border-radius:8px;padding:6px 10px;margin:6px 0;word-break:break-all">${esc(di.dir)}</div><div class="bar"><button onclick="dataChoose()">📁 تغيير مكان الحفظ…</button>${di.custom?'<button onclick="dataReset()">↩ الرجوع للمكان الافتراضي</button>':''}<span class="muted">${(di.size/1048576).toFixed(1)} MB</span></div><div class="muted">اختر مجلداً على قرص أو شبكة (مثل مجلد مشترك) ليحفظ فيه الجهاز الرئيسي كل البيانات.</div></div>`:''}
     <hr><label class="f"><span>جهاز البطاقة (PIN)</span><select id="sy_pin"><option value="manual" ${(db.settings.pin||'manual')==='manual'?'selected':''}>يدوي (تسجيل «بطاقة» فقط)</option><option value="confirm" ${db.settings.pin==='confirm'?'selected':''}>شاشة «بانتظار الجهاز» ثم تأكيد الموافقة</option></select></label>
     <label style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="sy_oc" style="width:auto" ${db.settings.offCard!==false?'checked':''}> عند انقطاع الإنترنت: منع الدفع بالبطاقة (نقداً فقط)</label>`,
     [{t:'حفظ',big:1,fn:()=>{ return sySave(); }},{t:'إغلاق'}]);
   setTimeout(()=>{ const r=document.getElementById('sy_r'); if(r) r.onchange=()=>{ document.getElementById('sy_m').style.display=r.value==='main'?'block':'none'; document.getElementById('sy_c').style.display=r.value==='client'?'block':'none'; }; },30);
 }
-async function syTest(){ const c=syCfg(); const old=[c.url,c.token]; c.url=val('sy_u').trim(); c.token=val('sy_t2').trim(); const v=await syFetch('/ver'); c.url=old[0]; c.token=old[1]; alert(v&&v.ok?'✔ الاتصال ناجح — '+(v.shop||''):'✖ تعذّر الاتصال. تحقق من العنوان والرمز وأن الرئيسي يعمل (وأن جدار الحماية سمح بالمنفذ).'); }
+async function syTest(){ const c=syCfg(); const old=[c.url,c.token]; c.url=val('sy_u').trim(); c.token=val('sy_t2').trim(); const v=await syFetch('/ver'); c.url=old[0]; c.token=old[1]; alert(v&&v.err==='pending'?'✔ وصل الطلب للجهاز الرئيسي — بانتظار موافقته (يظهر له إشعار).':v&&v.err==='blocked'?'⛔ هذا الجهاز محظور من الجهاز الرئيسي.':v&&v.ok?'✔ الاتصال ناجح — '+(v.shop||''):'✖ تعذّر الاتصال. تحقق من العنوان والرمز وأن الرئيسي يعمل (وأن جدار الحماية سمح بالمنفذ).'); }
 function sySave(){
   const c=syCfg(), role=val('sy_r'); db.settings.pin=val('sy_pin'); db.settings.offCard=document.getElementById('sy_oc').checked;
   if(role==='main'){ c.token=val('sy_t1').trim()||String(Math.floor(100000+Math.random()*900000)); c.port=num(val('sy_p'))||8765; c.role='main'; syDirty=true; syCheck(); if(window.api&&api.syncStart) api.syncStart({port:c.port,token:c.token}); }
@@ -2239,3 +2279,41 @@ async function trNames(){
   save(); upd(); _trBusy=false; closeModalSafe(fail?fail:(_trStop?'توقفت الترجمة. اضغط الزر مرة ثانية لتكمل.':'انتهت الترجمة. ✅')); if(typeof view!=='undefined'&&view==='items'&&typeof vItems==='function') vItems(); }
 function closeModalSafe(msg){ try{ closeModal(); }catch(e){} setTimeout(()=>alert(msg),100); }
 (function(){ const o=itBar; itBar=function(){ o(); const b=document.getElementById('itbar'); if(b) b.insertAdjacentHTML('beforeend','<button onclick="trNames()">🌐 ترجمة الأسماء للعربية</button>'); }; })();
+
+/* ---- مكان حفظ البيانات ---- */
+async function dataChoose(){ if(!(window.api&&api.dataChoose)) return alert('متاح في البرنامج المثبّت فقط'); const r=await api.dataChoose(); if(!r||!r.ok){ if(r&&r.err) alert(r.err); return; }
+  let mode='move'; if(r.has){ mode=confirm('المجلد فيه بيانات سابقة.\n\nموافق = استخدام البيانات الموجودة بالمجلد (تحميلها)\nإلغاء = استبدالها ببيانات هذا الجهاز')?'use':'overwrite'; }
+  else if(!confirm('نقل بيانات هذا الجهاز إلى:\n'+r.dir+'\nمتابعة؟')) return;
+  await api.dataApply({dir:r.dir}); if(mode==='use'){ alert('سيُعاد تشغيل الشاشة لتحميل البيانات من المجلد الجديد.'); location.reload(); return; }
+  save(); await new Promise(x=>setTimeout(x,600)); alert('تم. البيانات تُحفظ الآن في: '+r.dir); syDlg(); }
+async function dataReset(){ if(!confirm('الرجوع لمكان الحفظ الافتراضي؟ (يُحفظ فيه نسخة من بيانات هذا الجهاز)')) return; await api.dataApply({reset:true}); save(); await new Promise(x=>setTimeout(x,600)); syDlg(); }
+/* ---- صلاحيات خاصة لكل مستخدم ---- */
+(function(){ const o=userForm; userForm=function(id){ o.apply(this,arguments); const u=id?db.users.find(x=>x.id===id):null; const body=document.getElementById('mbody'); if(!body||document.getElementById('u_cp')) return;
+  const role=u?u.role:'cashier', cur=u&&Array.isArray(u.perms)?u.perms:(PERMS[role]||[]);
+  const box=document.createElement('div'); box.id='u_cp'; box.style.cssText='margin-top:10px;border:1px solid #bcd;border-radius:12px;padding:10px;background:#f6f9ff';
+  box.innerHTML=`<label style="display:flex;gap:8px;align-items:center;font-weight:bold"><input type="checkbox" id="u_cpon" style="width:auto" ${u&&Array.isArray(u.perms)?'checked':''}> 🔑 صلاحيات خاصة بهذا المستخدم (بدل صلاحية الدور)</label><div id="u_cpl" style="display:${u&&Array.isArray(u.perms)?'grid':'none'};grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-top:8px">${SY_VIEWS.map(v=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="u_cpv" value="${v}" style="width:auto" ${cur.includes(v)?'checked':''}> ${SY_VN[v]}</label>`).join('')}</div>`;
+  body.appendChild(box); document.getElementById('u_cpon').onchange=function(){ document.getElementById('u_cpl').style.display=this.checked?'grid':'none'; };
+}; })();
+
+/* ---- رقم النسخة بخط صغير تحت اسم البرنامج ---- */
+(function(){ let ver=''; const st=document.createElement('style'); st.textContent='.appver{display:block;font-size:10px;font-weight:normal;opacity:.75;line-height:1;margin-top:2px;letter-spacing:.3px}span.bname.hv{display:inline-flex;flex-direction:column;align-items:flex-start}.gate h2 .appver{text-align:center;font-size:11px}';document.head.appendChild(st);
+  const fill=()=>{ if(!ver) return; document.querySelectorAll('span.bname:not(.hv),.gate h2:not(.hv)').forEach(n=>{ n.classList.add('hv'); n.insertAdjacentHTML('beforeend','<small class="appver" dir="ltr">v'+ver+'</small>'); }); };
+  (async()=>{ try{ if(window.api&&api.appVersion) ver=await api.appVersion(); }catch(e){} fill(); new MutationObserver(fill).observe(document.body,{childList:true,subtree:true}); })(); })();
+
+/* ---- حول البرنامج: يفتح بالضغط على اسم البرنامج/شعاره ---- */
+const aboutCfg=()=>{ const s=db.settings; if(!s.about) s.about={dev:'',email:'',address:'',phone:'',site:'',note:''}; return s.about; };
+async function aboutDlg(){
+  let ver=''; try{ if(window.api&&api.appVersion) ver=await api.appVersion(); }catch(e){}
+  const pl=(getComputedStyle(document.documentElement).getPropertyValue('--pl')||'').trim(), m=pl.match(/url\((["']?)(.*?)\1\)/), logo=m?m[2]:'', a=aboutCfg();
+  const row=(ic,v,dir)=>v?`<div style="display:flex;gap:8px;justify-content:center;align-items:center;margin:4px 0"><span>${ic}</span><span ${dir?'dir="ltr"':''}>${esc(v)}</span></div>`:'';
+  const hasDev=a.dev||a.email||a.address||a.phone||a.site||a.note;
+  modal('ℹ حول البرنامج',`<div style="text-align:center;padding:6px 10px">${logo?`<img src="${logo}" style="width:120px;height:120px;object-fit:contain">`:''}
+    <div style="font-size:22px;font-weight:bold;margin-top:8px">MBG Accounting and Cashier</div>
+    <div style="font-size:15px;color:#667;margin-top:2px" dir="ltr">${ver?'v'+esc(ver):''}</div>
+    ${hasDev?`<hr style="margin:12px 0"><div style="font-size:13px;color:#667;margin-bottom:4px">الشركة المبرمجة</div>${a.dev?`<div style="font-size:18px;font-weight:bold">${esc(a.dev)}</div>`:''}${row('✉',a.email,1)}${row('📞',a.phone,1)}${row('📍',a.address)}${row('🌐',a.site,1)}${a.note?`<div class="muted" style="margin-top:8px">${esc(a.note)}</div>`:''}`:'<div class="muted" style="margin-top:12px">بيانات الشركة المبرمجة لم تُضف بعد.</div>'}</div>`,
+    [...(cu&&cu.role==='manager'?[{t:'✏ تعديل',fn:()=>{ setTimeout(aboutEdit,50); }}]:[]),{t:'إغلاق',big:1}]);
+}
+function aboutEdit(){ const a=aboutCfg();
+  modal('✏ بيانات الشركة المبرمجة',`<label class="f"><span>اسم الشركة المبرمجة</span><input id="ab_d" value="${esc(a.dev)}"></label><label class="f"><span>البريد الإلكتروني</span><input id="ab_e" dir="ltr" value="${esc(a.email)}"></label><label class="f"><span>الهاتف</span><input id="ab_p" dir="ltr" value="${esc(a.phone)}"></label><label class="f"><span>العنوان</span><input id="ab_a" value="${esc(a.address)}"></label><label class="f"><span>الموقع</span><input id="ab_s" dir="ltr" value="${esc(a.site)}"></label><label class="f"><span>ملاحظة</span><input id="ab_n" value="${esc(a.note)}"></label>`,
+    [{t:'حفظ',big:1,fn:()=>{ Object.assign(a,{dev:val('ab_d').trim(),email:val('ab_e').trim(),phone:val('ab_p').trim(),address:val('ab_a').trim(),site:val('ab_s').trim(),note:val('ab_n').trim()}); save(); setTimeout(aboutDlg,50); }},{t:'إلغاء'}]); }
+document.addEventListener('click',ev=>{ const t=ev.target&&ev.target.closest&&ev.target.closest('span.bname,#top .brand,.pbrand .blogo,.gate h2'); if(t&&!ev.target.closest('button')) aboutDlg(); },true);

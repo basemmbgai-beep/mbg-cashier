@@ -18,7 +18,7 @@ function start(opt) {
     req.on('data', c => { size += c.length; if (size > 120 * 1024 * 1024) { req.destroy(); } else chunks.push(c); });
     req.on('end', async () => {
       try {
-        const url = String(req.url || '').split('?')[0];
+        const url = String(req.url || '');
         const body = Buffer.concat(chunks).toString('utf8');
         const out = await run('window.syncServe(' + JSON.stringify(url) + ',' + JSON.stringify(body) + ')');
         send(200, out);

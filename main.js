@@ -2,10 +2,24 @@ const { app, BrowserWindow, ipcMain, Menu, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
-const dataDir = () => (process.env.PORTABLE_EXECUTABLE_DIR ? path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'MBG-Data') : path.join(app.getPath('userData'), 'MBG-Data'));
+const defaultDir = () => (process.env.PORTABLE_EXECUTABLE_DIR ? path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'MBG-Data') : path.join(app.getPath('userData'), 'MBG-Data'));
+const locFile = () => path.join(app.getPath('userData'), 'data-location.json');
+const dataDir = () => { try { const c = JSON.parse(fs.readFileSync(locFile(), 'utf8')); if (c && c.dir && fs.existsSync(c.dir)) return c.dir; } catch (e) {} return defaultDir(); };
 const dataFile = () => path.join(dataDir(), 'mbg-data.json');
 
 ipcMain.handle('app:quit', () => { app.quit(); });
+ipcMain.handle('app:ver', () => fmtVer(app.getVersion()));
+/* مكان حفظ البيانات (حسابات، مواد، فواتير، صور… كلها في ملف واحد) */
+ipcMain.handle('data:info', () => { const d = dataDir(); let size = 0; try { size = fs.statSync(path.join(d, 'mbg-data.json')).size; } catch (e) {} return { dir: d, def: defaultDir(), custom: d !== defaultDir(), size }; });
+ipcMain.handle('data:choose', async () => {
+  const { dialog } = require('electron'); const w = BrowserWindow.getAllWindows()[0];
+  const r = await dialog.showOpenDialog(w, { title: 'اختر مجلد حفظ البيانات', properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false };
+  const dir = r.filePaths[0]; let has = false; try { has = fs.existsSync(path.join(dir, 'mbg-data.json')); } catch (e) {}
+  try { fs.mkdirSync(dir, { recursive: true }); const t = path.join(dir, '.mbg-test'); fs.writeFileSync(t, '1'); fs.unlinkSync(t); } catch (e) { return { ok: false, err: 'المجلد غير قابل للكتابة' }; }
+  return { ok: true, dir, has };
+});
+ipcMain.handle('data:apply', (_e, o) => { try { if (o && o.reset) { try { fs.unlinkSync(locFile()); } catch (e) {} return true; } if (!o || !o.dir) return false; fs.writeFileSync(locFile(), JSON.stringify({ dir: o.dir }), 'utf8'); return true; } catch (e) { return false; } });
 ipcMain.handle('db:load', () => {
   try { return JSON.parse(fs.readFileSync(dataFile(), 'utf8')); } catch (e) { return null; }
 });
