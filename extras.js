@@ -2199,3 +2199,21 @@ function layFruit(){
   [banana,bpak,royal].forEach((it,k)=>{ hs[0].cells['0,'+k]={itemId:it.id,label:'',color:'',img:''}; });
   const groups=L.nodes.filter(n=>!n.parent).length; if(L.rows<groups) L.rows=Math.min(12,groups); save(); }
 (function(){ const o=tilesRender; tilesRender=function(){ try{ const L=layCfg(); if(!L.seeded&&!L.nodes.length&&view==='cashier'){ L.seeded=true; laySeed(true); } if(L.seeded&&L.on&&!L.fruitDone&&view==='cashier'){ L.fruitDone=true; layFruit(); } }catch(e){} return o.apply(this,arguments); }; })();
+
+/* ===== شاشة الزبون مصغّرة عائمة: تبقى فوق البرنامج، تُسحب بالإصبع/الماوس، وزر تشغيل بالأعلى ===== */
+(function(){const st=document.createElement('style');st.textContent='#cmini{position:fixed;z-index:9000;width:300px;background:#1d2127;color:#fff;border:2px solid #4a90e2;border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.45);overflow:hidden;touch-action:none;font-family:Segoe UI,Tahoma,Arial,sans-serif;direction:ltr}#cmini .ch{display:flex;align-items:center;gap:6px;background:#2b2f36;padding:5px 8px;cursor:move;font-size:12px;user-select:none}#cmini .ch b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#cmini .ch u{text-decoration:none;cursor:pointer;padding:0 6px;font-size:16px}#cmini .cb{padding:10px 12px;text-align:center;min-height:96px;display:flex;flex-direction:column;justify-content:center}#cmini .cn{font-size:20px;font-weight:bold;line-height:1.15;word-break:break-word}#cmini .cq{font-size:13px;color:#9fb4cc;margin-top:3px}#cmini .cp{font-size:26px;font-weight:bold;color:#51cf66}#cmini .ct{display:flex;justify-content:space-between;align-items:center;background:#2b2f36;padding:6px 12px;font-size:14px}#cmini .ct b{font-size:26px;color:#ffd43b}';document.head.appendChild(st);})();
+function cminUpdate(){ const m=document.getElementById('cmini'); if(!m) return; const b=m.querySelector('.cb'), t=m.querySelector('#cmt'); if(!b||!t) return;
+  if(typeof doneSale!=='undefined'&&doneSale){ b.innerHTML=`<div class="cn">Bedankt voor uw bezoek!</div><div class="cq">${doneChange>0?'Teruggave':'Betaald'}</div><div class="cp">${fmt(doneChange>0?doneChange:doneSale.total)}${cur()}</div>`; t.textContent=fmt(doneSale.total)+cur(); return; }
+  const last=cart[sel>=0&&cart[sel]?sel:cart.length-1];
+  b.innerHTML=last?`<div class="cn">${esc(lnm(last,'nl'))}</div><div class="cq">${last.qty}${last.weighed?' kg':' ×'} ${fmt(last.price)}</div><div class="cp">${fmt(lineTotal(last))}${cur()}</div>`:`<div class="cq">Welkom</div>`;
+  t.textContent=cart.length?fmt(cartTotal())+cur():''; }
+function cminToggle(){ let m=document.getElementById('cmini'); if(m){ m.remove(); db.settings.cminOn=false; save(); return; } db.settings.cminOn=true; cminShow(); save(); }
+function cminShow(){ if(document.getElementById('cmini')) return; const pos=db.settings.cminPos||{x:Math.max(10,innerWidth-330),y:80};
+  const m=document.createElement('div'); m.id='cmini'; m.style.left=Math.min(Math.max(0,pos.x),innerWidth-120)+'px'; m.style.top=Math.min(Math.max(0,pos.y),innerHeight-60)+'px';
+  m.innerHTML=`<div class="ch"><b>Klantscherm</b><u title="إغلاق" onclick="cminToggle()">✕</u></div><div class="cb"></div><div class="ct"><span>Totaal</span><b id="cmt"></b></div>`; document.body.appendChild(m);
+  const h=m.querySelector('.ch'); let d=null;
+  h.addEventListener('pointerdown',ev=>{ if(ev.target.tagName==='U') return; d={x:ev.clientX-m.offsetLeft,y:ev.clientY-m.offsetTop}; h.setPointerCapture(ev.pointerId); });
+  h.addEventListener('pointermove',ev=>{ if(!d) return; m.style.left=Math.min(Math.max(0,ev.clientX-d.x),innerWidth-100)+'px'; m.style.top=Math.min(Math.max(0,ev.clientY-d.y),innerHeight-40)+'px'; });
+  h.addEventListener('pointerup',()=>{ if(!d) return; d=null; db.settings.cminPos={x:m.offsetLeft,y:m.offsetTop}; save(); });
+  cminUpdate(); }
+(function(){ const o=cartRender; cartRender=function(){ o.apply(this,arguments); try{ cminUpdate(); }catch(e){} }; const v=vCashier; vCashier=function(){ v.apply(this,arguments); try{ if(db.settings.cminOn) cminShow(); }catch(e){} }; })();
