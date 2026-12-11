@@ -133,7 +133,7 @@ button{border-radius:10px}input,select,textarea{border-radius:8px}
 .pos button{border-radius:12px;border:1px solid #c9ccd1;background:linear-gradient(#fff,#eceef1);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .pos button:active{transform:translateY(1px);box-shadow:none}
 .ptop{background:#2b2f36;border-radius:0 0 16px 16px;padding:6px 10px}
-.ptop .pb{border-radius:12px}
+.ptop .pb{border-radius:12px}.ptop .pb.tb{width:58px;min-width:58px;height:44px;padding:0;font-size:30px;line-height:1;display:flex;align-items:center;justify-content:center;flex:none}
 .pwt{border-radius:10px;background:#0d0f12}
 .pleft{border-radius:16px;margin:6px 0 6px 6px;border:0;box-shadow:0 2px 10px rgba(0,0,0,.12);overflow:hidden}
 .pl{border-radius:10px;margin:3px 6px;border:0;border-bottom:0;background:#f5f6f8}.pl.on{background:#d9e6ff;outline:2px solid #4a7bd0}
@@ -653,7 +653,7 @@ function vCashier(){
      <div class="pscale"><button class="pb" title="Zero" onclick="scaleZeroSet()">&gt;0&lt;</button><button class="pb" title="Tare" onclick="scaleTareSet()">&gt;T&lt;</button><div class="pwt"><span id="pwv">0.000</span> kg</div><button class="pb" id="scaleBtn" onclick="scaleConnect()">⚖</button></div>
      <div class="pinfo"><div>${esc(whName(cu.wh))}</div></div>
      <div class="pclock" id="pclock"></div>
-     <button class="pb ico" title="الإجماليات" onclick="vDay()">💰</button><button class="pb" title="طباعة بون قديم" onclick="vRecent()">🧾 بون قديم</button><button class="pb" title="إهداء نقاط للزبون" onclick="loyGift()">🎁 نقاط</button><button class="pb ico" title="شاشة الزبون المصغّرة" onclick="cminToggle()">🖥</button><button class="pb ico" title="كاميرا" onclick="camStart(cashierAdd)">📷</button><button class="pb ico" title="ملء الشاشة / عودة (F11)" onclick="window.api&&api.toggleFull&&api.toggleFull()">⛶</button>
+     <button class="pb tb" title="الإجماليات" onclick="vDay()">💰</button><button class="pb tb" title="طباعة بون قديم" onclick="vRecent()">🧾</button><button class="pb tb" title="إهداء نقاط للزبون" onclick="loyGift()">🎁</button><button class="pb tb" title="شاشة الزبون المصغّرة" onclick="cminToggle()">🖥</button><button class="pb tb" title="كاميرا" onclick="camStart(cashierAdd)">📷</button><button class="pb tb" title="ملء الشاشة / عودة (F11)" onclick="window.api&&api.toggleFull&&api.toggleFull()">⛶</button>
    </div>
    <div class="pbody">
     <div class="pleft">
