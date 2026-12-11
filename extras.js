@@ -543,9 +543,22 @@ function nextItemNo(){
 
 /* ===== تصنيفات متعددة للمادة (شجرة بمربعات صح) + إضافة تصنيف من نافذة المادة ===== */
 function ctTreeHtml(checked){
-  const walk=(p,l)=>db.categories.filter(c=>(c.parent||'')===p).map(c=>`<label style="display:flex;align-items:center;gap:6px;padding:3px 0;padding-right:${l*18}px;cursor:pointer"><input type="checkbox" class="ctk" value="${c.id}" style="width:auto" ${checked.has(c.id)?'checked':''}>${l?'↳ ':'📁 '}${esc(c.name)}</label>`+walk(c.id,l+1)).join('');
+  const walk=(p,l)=>db.categories.filter(c=>(c.parent||'')===p).map(c=>{
+    const ed=window._ctEd===c.id;
+    return `<div style="display:flex;align-items:center;gap:6px;padding:3px 0;padding-right:${l*18}px"><input type="checkbox" class="ctk" value="${c.id}" style="width:auto" ${checked.has(c.id)?'checked':''}>`+
+     (ed?`<input id="ct_ed" value="${esc(c.name)}" class="grow" style="min-width:0" onkeydown="if(event.key==='Enter'){event.preventDefault();ctEdOk('${c.id}')}"><button type="button" onclick="ctEdOk('${c.id}')">✔</button><button type="button" onclick="ctEdNo()">✖</button>`
+      :`<span class="grow" style="cursor:pointer" onclick="this.previousElementSibling.click()">${l?'↳ ':'📁 '}${esc(c.name)}</span><button type="button" title="تعديل الاسم" onclick="ctEdit('${c.id}')">✏️</button><button type="button" title="حذف" onclick="ctDel('${c.id}')">🗑</button>`)+`</div>`+walk(c.id,l+1); }).join('');
   return walk('',0)||'<div class="muted">لا توجد تصنيفات بعد — أضف أول تصنيف من الأسفل</div>';
 }
+function ctEdit(id){ const chk=ctChecked(); window._ctEd=id; ctRender(chk); const e=document.getElementById('ct_ed'); if(e){ e.focus(); e.select(); } }
+function ctEdNo(){ const chk=ctChecked(); window._ctEd=null; ctRender(chk); }
+function ctEdOk(id){ const e=document.getElementById('ct_ed'); const c=db.categories.find(x=>x.id===id); const n=e?e.value.trim():''; if(!c||!n) return; c.name=n; c.zd=1; c.zdt=Date.now(); save(); ctEdNo(); }
+function ctDel(id){ const c=db.categories.find(x=>x.id===id); if(!c) return;
+  if(db.categories.some(x=>x.parent===id)) return alert('لا يمكن حذف تصنيف فيه تصنيفات فرعية. احذف الفرعية أولاً.');
+  const n=db.items.filter(i=>i.cat===id||(i.cats||[]).includes(id)).length;
+  if(n) return alert('لا يمكن حذف هذا التصنيف: فيه '+n+' مادة. انقل المواد لتصنيف آخر أولاً.');
+  if(!confirm('حذف التصنيف «'+c.name+'»؟')) return;
+  const chk=ctChecked(); chk.delete(id); db.categories=db.categories.filter(x=>x.id!==id); if(typeof selCat!=='undefined'&&selCat===id) selCat=''; save(); ctRender(chk); }
 function ctChecked(){ return new Set([...document.querySelectorAll('#ct_tree .ctk:checked')].map(x=>x.value)); }
 function ctRender(chk){ document.getElementById('ct_tree').innerHTML=ctTreeHtml(chk); const p=document.getElementById('ct_par'); if(p){ const v=p.value; p.innerHTML=catOptions(v,true).replace('— بدون تصنيف —','— تصنيف رئيسي —'); p.value=v; } }
 function ctAdd(){
