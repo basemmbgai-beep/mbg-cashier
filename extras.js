@@ -1965,29 +1965,31 @@ const layNode=id=>layCfg().nodes.find(n=>n.id===id);
 function layActive(){ let g=layNode(layG); if(!g||g.parent){ g=layKids('')[0]; layG=g?g.id:''; } if(!g){ layS=''; return null; } const k=layKids(g.id); let s=layNode(layS); if(!s||s.parent!==g.id) s=k[0]||null; layS=s?s.id:''; return s||g; }
 function layStyle(){ const L=layCfg(); return `direction:ltr;overflow:hidden;display:grid;grid-template-columns:repeat(${L.cols+2},minmax(0,1fr));grid-template-rows:repeat(${L.rows},minmax(0,1fr));grid-auto-rows:auto;`; }
 function layHtml(edit){
-  const L=layCfg(), act=layActive(), tops=layKids(''), subs=layG?layKids(layG):[], cc=L.cols;
+  const L=layCfg(), act=layActive(), tops=layKids(''), subs=layG?layKids(layG):[], cc=L.cols, sp=L.ispan||1, ir=Math.max(1,Math.floor(L.rows/sp));
   const T=(col,row,style,click,img,name,sub,pen)=>`<div class="pt" style="grid-column:${col};grid-row:${row};${style}" onclick="${click}">${img?`<img src="${img}">`:''}<span dir="auto">${esc(name)}</span>${sub?`<i>${sub}</i>`:''}${pen?`<u onclick="event.stopPropagation();layNodeDlg('${pen}')" style="position:absolute;top:2px;right:2px;text-decoration:none;background:#fff;color:#000;border-radius:8px;padding:0 5px;font-size:14px">✏️</u>`:''}</div>`;
   const E=(col,row,click)=>edit?`<div class="pt" style="grid-column:${col};grid-row:${row};background:rgba(120,130,150,.22);border:1px dashed #667;box-shadow:none;align-items:center;justify-content:center;color:#556;font-size:22px" onclick="${click}">+</div>`:'';
   let h='';
   for(let r=0;r<L.rows;r++){
     const t=tops[r]; h+=t?T(cc+2,r+1,tileCss(t.color,'#222')+(t.id===layG?';outline:3px solid #fff;outline-offset:-3px':'')+';align-items:center',edit?`layG='${t.id}';layS='';layEdit()`:`layG='${t.id}';layS='';tilesRender()`,t.img,t.name,'',edit?t.id:''):E(cc+2,r+1,`layNodeDlg('','')`);
     if(layG){ const s=subs[r]; h+=s?T(cc+1,r+1,tileCss(s.color,'#c62828')+(s.id===layS?';outline:3px solid #fff;outline-offset:-3px':'')+';align-items:center',edit?`layS='${s.id}';layEdit()`:`layS='${s.id}';tilesRender()`,s.img,s.name,'',edit?s.id:''):E(cc+1,r+1,`layNodeDlg('','${layG}')`); }
-    for(let c=0;c<cc;c++){ const cell=act&&act.cells&&act.cells[r+','+c], it=cell&&itemById(cell.itemId);
-      if(it) h+=T(c+1,r+1,tileCss(cell.color||it.qcolor),edit?`layCellDlg('${r},${c}')`:`tileItem('${it.id}')`,cell.img||it.img,cell.label||dispName(it),fmt(curPrice(it))+(it.weighed?'/kg':''));
-      else if(act) h+=E(c+1,r+1,`layCellDlg('${r},${c}')`); }
   }
+  for(let r=0;r<ir;r++){ const gr=`${r*sp+1} / span ${sp}`;
+    for(let c=0;c<cc;c++){ const cell=act&&act.cells&&act.cells[r+','+c], it=cell&&itemById(cell.itemId);
+      if(cell&&cell.dep){ h+=T(c+1,gr,'background:#e8f0fc;color:#1b4fa8',edit?`layCellDlg('${r},${c}')`:`depQuickDlg()`,depName()==='Statiegeld'?DEP_LOGO:DEP_ICON,depName()); continue; }
+      if(it) h+=T(c+1,gr,tileCss(cell.color||it.qcolor),edit?`layCellDlg('${r},${c}')`:`tileItem('${it.id}')`,cell.img||it.img,cell.label||dispName(it),fmt(curPrice(it))+(it.weighed?'/kg':''));
+      else if(act) h+=E(c+1,gr,`layCellDlg('${r},${c}')`); } }
   return h;
 }
 (function(){ const o=tilesRender; tilesRender=function(){ const L=layCfg(), g=document.getElementById('pgrid'); if(g&&L.on&&L.nodes.length){ g.classList.remove('cv'); g.style.cssText=layStyle(); g.innerHTML=layHtml(false); return; } if(g) g.removeAttribute('style'); return o.apply(this,arguments); }; })();
 function layEdit(){
   if(!(cu&&cu.role==='manager')) return alert('هذه الإعدادات للمدير فقط');
   const L=layCfg(); layActive();
-  modal('🎛 تخصيص شاشة الكاشير',`<div class="bar"><label class="f"><span><input type="checkbox" style="width:auto" ${L.on?'checked':''} onchange="layCfg().on=this.checked;save();if(typeof tilesRender==='function')tilesRender()"> استخدام هذه الشاشة بالكاشير</span></label><label class="f"><span>أعمدة المواد</span><input id="ly_c" type="number" min="2" max="10" value="${L.cols}" style="width:70px" onchange="laySize()"></label><label class="f"><span>الصفوف</span><input id="ly_r" type="number" min="2" max="8" value="${L.rows}" style="width:70px" onchange="laySize()"></label></div>
+  modal('🎛 تخصيص شاشة الكاشير',`<div class="bar"><label class="f"><span><input type="checkbox" style="width:auto" ${L.on?'checked':''} onchange="layCfg().on=this.checked;save();if(typeof tilesRender==='function')tilesRender()"> استخدام هذه الشاشة بالكاشير</span></label><label class="f"><span>أعمدة المواد</span><input id="ly_c" type="number" min="2" max="10" value="${L.cols}" style="width:70px" onchange="laySize()"></label><label class="f"><span>الصفوف</span><input id="ly_r" type="number" min="2" max="12" value="${L.rows}" style="width:70px" onchange="laySize()"></label></div>
    <div class="muted" style="font-size:13px">العمود الأيمن = الأقسام الرئيسية، الذي يليه = الفرعية. اضغط قسماً لاختياره ورؤية أزراره، وزر ✏️ على القسم لتعديل اسمه ولونه وصورته. اضغط أي مربع مادة لتعديله، أو ＋ لإضافة. المربعات الفارغة ما بتظهر عند البيع.</div><div class="bar"><button onclick="laySeed()">↻ ملء تلقائي من التصنيفات والمواد</button></div>
    <div class="pgrid" style="${layStyle()}height:430px;min-width:720px">${layHtml(true)}</div>`,[{t:'تم',big:1}]);
   const w=document.querySelector('#modal .win'); if(w) w.classList.add('full');
 }
-function laySize(){ const L=layCfg(); L.cols=Math.max(2,Math.min(10,Math.round(num(val('ly_c')))||6)); L.rows=Math.max(2,Math.min(8,Math.round(num(val('ly_r')))||4)); save(); layEdit(); }
+function laySize(){ const L=layCfg(); L.cols=Math.max(2,Math.min(10,Math.round(num(val('ly_c')))||6)); L.rows=Math.max(2,Math.min(12,Math.round(num(val('ly_r')))||4)); save(); layEdit(); }
 function layFindDlg(q){ const e=document.getElementById('ly_res'); if(!e) return; q=String(q||'').trim().toLowerCase(); if(!q){ e.innerHTML=''; return; }
   const r=db.items.filter(i=>(dispName(i)+' '+(i.barcode||'')+' '+(i.itemNo||'')).toLowerCase().includes(q)).slice(0,10);
   e.innerHTML=r.map(i=>`<div style="padding:8px;border-bottom:1px solid #ccd;cursor:pointer" onclick="layPick('${i.id}')" dir="auto">${esc(dispName(i))} <span class="muted">${fmt(curPrice(i))}</span></div>`).join('')||'<div class="muted">لا نتائج</div>'; }
@@ -1997,7 +1999,7 @@ function layCellDlg(key){ const act=layActive(); if(!act) return; act.cells=act.
    <label class="f"><span>الاسم على الزر (اختياري)</span><input id="ly_lb" value="${esc(cell.label||'')}" placeholder="${it?esc(dispName(it)):''}"></label>
    <div class="bar"><label class="f grow"><span>لون الزر</span>${palSel('ly_col',cell.color)}</label><label class="f grow"><span>صورة الزر</span><input type="file" id="ly_f" accept="image/*"></label></div>${cell.img?'<div class="muted">فيه صورة مخصصة <label><input type="checkbox" id="ly_ri" style="width:auto"> حذفها</label></div>':''}`,
    [{t:'حفظ',big:1,fn:async()=>{ if(!window._lyItem){ alert('اختر المادة'); return false; } const c={itemId:window._lyItem,label:val('ly_lb').trim(),color:val('ly_col'),img:window._lyImg}; const f=document.getElementById('ly_f').files[0]; if(f) c.img=await denImgFile(f); if(document.getElementById('ly_ri')&&document.getElementById('ly_ri').checked) c.img=''; act.cells[key]=c; save(); setTimeout(layEdit,0); }},
-    ...(cell.itemId?[{t:'🗑 حذف الزر',fn:()=>{ delete act.cells[key]; save(); setTimeout(layEdit,0); }}]:[]),{t:'إلغاء',fn:()=>{ setTimeout(layEdit,0); }}]); }
+    ...(depOn()?[{t:'♻ '+depName(),fn:()=>{ act.cells[key]={dep:true}; save(); setTimeout(layEdit,0); }}]:[]),...((cell.itemId||cell.dep)?[{t:'🗑 حذف الزر',fn:()=>{ delete act.cells[key]; save(); setTimeout(layEdit,0); }}]:[]),{t:'إلغاء',fn:()=>{ setTimeout(layEdit,0); }}]); }
 function layNodeDlg(id,parent){ const n=id?layNode(id):null; window._lyImg=n?n.img||'':'';
   modal(n?'تعديل: '+n.name:(parent?'مجموعة فرعية جديدة':'مجموعة جديدة'),`<label class="f"><span>الاسم</span><input id="ln_n" value="${esc(n?n.name:'')}"></label><div class="bar"><label class="f grow"><span>اللون</span>${palSel('ln_c',n&&n.color)}</label><label class="f grow"><span>صورة (اختياري)</span><input type="file" id="ln_f" accept="image/*"></label></div>`,
    [{t:'حفظ',big:1,fn:async()=>{ const nm=val('ln_n').trim(); if(!nm){ alert('اكتب الاسم'); return false; } const f=document.getElementById('ln_f').files[0]; const img=f?await denImgFile(f):window._lyImg; if(n){ n.name=nm; n.color=val('ln_c'); n.img=img; } else { const x={id:uid(),name:nm,color:val('ln_c'),img,parent:parent||'',cells:{}}; layCfg().nodes.push(x); if(parent) layS=x.id; else { layG=x.id; layS=''; } } save(); setTimeout(layEdit,0); }},
@@ -2158,28 +2160,23 @@ function pFit(){
 window.addEventListener('resize',()=>{ try{ pFit(); }catch(e){} });
 
 
-/* ملء أولي للتخصيص من شجرة التصنيفات: الأقسام الرئيسية → فرعية → المواد (يستبدل التخصيص الحالي) */
-function laySeed(){
-  const L=layCfg(); if(L.nodes.length&&!confirm('سيستبدل التخصيص الحالي بملء تلقائي من التصنيفات. متابعة؟')) return;
-  const cap=L.cols*L.rows, fill=(node,ids)=>{ const its=db.items.filter(i=>!i.hidden&&ids.some(d=>inCat(i,d))).slice(0,cap); node.cells={}; its.forEach((it,k)=>{ node.cells[Math.floor(k/L.cols)+','+(k%L.cols)]={itemId:it.id,label:'',color:'',img:''}; }); };
-  const nodes=[]; db.categories.filter(c=>!c.parent).slice(0,L.rows).forEach(c=>{
+/* ملء أولي للتخصيص: قسم «الرئيسية» (رئيسية 1..7، وفي رئيسية 1: Statiegeld وأكياس وبيض) ثم الأقسام من شجرة التصنيفات */
+function layEnsureItem(name,ar,vat){ let it=db.items.find(i=>i.name===name); if(it) return it;
+  it={id:uid(),serial:nextSerial(),barcode:'',name,cat:'',unit:'قطعة',cost:0,price:0,stock:0,stocks:{},min:0,vat,names:{ar},zd:1,zdt:Date.now()}; db.items.push(it); return it; }
+function laySeed(silent){
+  const L=layCfg(); if(!silent&&L.nodes.length&&!confirm('سيستبدل التخصيص الحالي بملء تلقائي من التصنيفات. متابعة؟')) return;
+  const cap=L.cols*L.rows;
+  const fill=(node,ids)=>{ const its=db.items.filter(i=>!i.hidden&&ids.some(d=>inCat(i,d))).slice(0,L.cols*Math.max(1,Math.floor(L.rows/(L.ispan||1)))); node.cells={}; its.forEach((it,k)=>{ node.cells[Math.floor(k/L.cols)+','+(k%L.cols)]={itemId:it.id,label:'',color:'',img:''}; }); };
+  const tops=db.categories.filter(c=>!c.parent);
+  L.rows=Math.min(12,Math.max(8,tops.length+1)); L.cols=L.cols||6; L.ispan=2; const IR=Math.floor(L.rows/2);
+  const nodes=[]; const home={id:uid(),name:'الرئيسية',color:'#c62828',img:'',parent:'',cells:{}}; nodes.push(home);
+  const hs=[1,2,3,4,5,6,7].map(n=>({id:uid(),name:'رئيسية '+n,color:'',img:'',parent:home.id,cells:{}})); hs.forEach(x=>nodes.push(x));
+  const bag=[['Draagtas klein','كيس تسوق صغير',21],['Draagtas middel','كيس تسوق وسط',21],['Draagtas groot','كيس تسوق كبير',21],['Stoffen tas','كيس تسوق قماش',21],['Eieren 30','بيض 30 بيضة',9],['Eieren 10','بيض 10 بيضات',9]].map(x=>layEnsureItem(x[0],x[1],x[2]));
+  const c1={}; let k=0; if(depOn()){ c1['0,0']={dep:true}; k=1; } bag.forEach(it=>{ c1[Math.floor(k/L.cols)+','+(k%L.cols)]={itemId:it.id,label:'',color:'',img:''}; k++; }); hs[0].cells=c1;
+  tops.forEach(c=>{
     const g={id:uid(),name:c.name,color:c.color||'',img:c.img||'',parent:'',cells:{}}; nodes.push(g);
     const subs=db.categories.filter(x=>x.parent===c.id).slice(0,L.rows);
     if(subs.length){ subs.forEach(sc=>{ const n={id:uid(),name:sc.name,color:sc.color||'',img:sc.img||'',parent:g.id,cells:{}}; fill(n,catDescendants(sc.id)); nodes.push(n); }); } else fill(g,catDescendants(c.id)); });
-  L.nodes=nodes; L.on=true; layG=''; layS=''; save(); layEdit(); if(typeof tilesRender==='function') tilesRender(); }
-
-
-/* أزرار + − ✎ ✕ تظهر فقط عند الضغط على السطر؛ إضافة مادة جديدة لا تفتحها */
-window._act=-1;
-(function(){ const o=cashierAdd; cashierAdd=function(){ window._act=-1; return o.apply(this,arguments); }; })();
-(function(){ const o=depQuickDlg; depQuickDlg=function(){ window._act=-1; return o.apply(this,arguments); }; })();
-
-/* سطور الفاتورة بشكل فاتورة: صفوف متراصّة بأعمدة (الكمية / المادة / السعر / المجموع) */
-(function(){const st=document.createElement('style');st.textContent=`
-#plines .pl{border-radius:0!important;margin:0!important;background:#fff!important;border-bottom:1px solid #d3dbe8!important;padding:5px 10px!important;outline:none!important}
-#plines .pl:nth-child(even){background:#f4f8fe!important}
-#plines .pl.on{background:#cfe0fb!important;box-shadow:inset 4px 0 0 #2f6fd8}
-#plines .pl1{font-size:16px;gap:6px}#plines .pp{min-width:56px;text-align:left}
-#plines .plh{display:flex;gap:6px;font-size:12px;font-weight:bold;color:#fff;background:linear-gradient(#5b97e8,#2f6fd8);padding:4px 10px;position:sticky;top:0;z-index:1}
-#plines .plh span:nth-child(1){min-width:64px}#plines .plh span:nth-child(2){flex:1;text-align:left}#plines .plh span:nth-child(3){min-width:56px;text-align:left}#plines .plh span:nth-child(4){min-width:70px;text-align:left}`;document.head.appendChild(st);})();
-(function(){ const o=cartRender; cartRender=function(){ const r=o.apply(this,arguments); try{ const L=document.getElementById('plines'); if(L&&L.querySelector('.pl')&&!L.querySelector('.plh')) L.insertAdjacentHTML('afterbegin','<div class="plh"><span>الكمية</span><span>المادة</span><span>السعر</span><span>المجموع</span></div>'); }catch(e){} return r; }; })();
+  L.nodes=nodes; L.on=true; L.seeded=true; layG=home.id; layS=hs[0].id; save();
+  if(!silent){ layEdit(); } if(typeof tilesRender==='function') tilesRender(); }
+(function(){ const o=tilesRender; tilesRender=function(){ try{ const L=layCfg(); if(!L.seeded&&!L.nodes.length&&view==='cashier'){ L.seeded=true; laySeed(true); } }catch(e){} return o.apply(this,arguments); }; })();
