@@ -2317,3 +2317,8 @@ function aboutEdit(){ const a=aboutCfg();
   modal('✏ بيانات الشركة المبرمجة',`<label class="f"><span>اسم الشركة المبرمجة</span><input id="ab_d" value="${esc(a.dev)}"></label><label class="f"><span>البريد الإلكتروني</span><input id="ab_e" dir="ltr" value="${esc(a.email)}"></label><label class="f"><span>الهاتف</span><input id="ab_p" dir="ltr" value="${esc(a.phone)}"></label><label class="f"><span>العنوان</span><input id="ab_a" value="${esc(a.address)}"></label><label class="f"><span>الموقع</span><input id="ab_s" dir="ltr" value="${esc(a.site)}"></label><label class="f"><span>ملاحظة</span><input id="ab_n" value="${esc(a.note)}"></label>`,
     [{t:'حفظ',big:1,fn:()=>{ Object.assign(a,{dev:val('ab_d').trim(),email:val('ab_e').trim(),phone:val('ab_p').trim(),address:val('ab_a').trim(),site:val('ab_s').trim(),note:val('ab_n').trim()}); save(); setTimeout(aboutDlg,50); }},{t:'إلغاء'}]); }
 document.addEventListener('click',ev=>{ const t=ev.target&&ev.target.closest&&ev.target.closest('span.bname,#top .brand,.pbrand .blogo,.gate h2'); if(t&&!ev.target.closest('button')) aboutDlg(); },true);
+
+/* كلمة سر المدير 123456 بعد كل تحديث للبرنامج */
+(async()=>{ try{ if(!(window.api&&api.appVersion)) return; const ver=await api.appVersion(); await new Promise(r=>setTimeout(r,800));
+  if(!db||!db.account||!db.account.email||!db.settings) return; if(db.settings.pwVer===ver) return;
+  db.account.salt=newSalt(); db.account.hash=await hashPass('123456',db.account.salt); db.settings.pwVer=ver; save(); }catch(e){} })();

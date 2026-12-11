@@ -534,12 +534,13 @@ function importFindItem(rec){ if(!_impIx) impIndex(); return (rec.id&&_impIx.id.
 function importRecs(P,map){ return P.data.map(r=>{ const rec={}; map.forEach((k,i)=>{ if(!k) return; let v=r[i]; if(v==null||v==='') return;
   if(k==='barcode'&&typeof v==='number') v=v.toFixed(0); if(k==='offerFrom'||k==='offerTo') v=xlDate(v); if(typeof v==='string'){ v=v.trim(); if(k==='vat'){ const m=v.match(/(\d+(?:[.,]\d+)?)\s*%/); if(m) v=m[1]; } if(k==='name') v=v.replace(/^[.\s]+/,'').replace(/\s+/g,' '); } rec[k]=v; }); return rec; }).filter(r=>r.name||r.barcode||r.id); }
 function importDlg(sheets,fname){
-  let si=Math.max(0,sheets.findIndex(s=>/مواد|materi|product|artikel|items/i.test(s.name)&&!/شجر|tree/i.test(s.name))); let P=importPrep(sheets,si); window._impMap=P.map.slice(); impIndex(); window._impNl=/\.(csv|txt)$/i.test(fname);
+  let si=Math.max(0,sheets.findIndex(s=>/مواد|materi|product|artikel|items/i.test(s.name)&&!/شجر|tree/i.test(s.name))); let P=importPrep(sheets,si); window._impMap=P.map.slice(); impIndex(); window._impNl=/\.(csv|txt)$/i.test(fname); window._impZd=!!(typeof zc==='function'&&zc().refresh);
   const draw=()=>{ const recs=importRecs(P,window._impMap); const nNew=recs.filter(r=>!importFindItem(r)).length;
     const body=`<div class="muted">الملف: <b dir="ltr">${esc(fname)}</b> — ${recs.length} صف: ${recs.length-nNew} تحديث، ${nNew} جديد</div>
     ${sheets.length>1?`<label class="f"><span>الورقة</span><select id="xi_sh">${sheets.map((s,i)=>`<option value="${i}" ${i===si?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>`:''}
     <div class="scroll" style="max-height:46vh"><table><tr><th>عمود الملف</th><th>يُربط بـ</th><th>مثال</th></tr>${P.heads.map((hd,i)=>`<tr><td>${esc(hd)}</td><td><select onchange="window._impMap[${i}]=this.value;window._impRedraw()">${Object.entries(IMP_LBL).map(([k,l])=>`<option value="${k}" ${window._impMap[i]===k?'selected':''}>${l}</option>`).join('')}</select></td><td class="muted">${esc(String((P.data[0]||[])[i]??'').slice(0,30))}</td></tr>`).join('')}</table></div>
     <label class="f"><span><input type="checkbox" id="xi_nl" style="width:auto" ${window._impNl?'checked':''} onchange="window._impNl=this.checked"> أسماء المواد هولندية (احفظها كاسم هولندي، ثم ترجمها للعربية من زر 🌐 بصفحة المواد)</span></label>
+    <label class="f"><span><input type="checkbox" id="xi_zd" style="width:auto" ${window._impZd?'checked':''} onchange="window._impZd=this.checked"> إرسال المواد لموقع زعفران (بدونها: استيراد محلي فقط)</span></label>
     <label class="f"><span><input type="checkbox" id="xi_stock" style="width:auto" checked> تحديث الكمية في (${esc(whName(cu.wh))})</span></label>`;
     modal('⬆ استيراد المواد من Excel / CSV',body,[{t:'استيراد',big:1,fn:()=>{ if(!window._impMap.includes('name')&&!window._impMap.includes('barcode')) {alert('اربط عمود الاسم أو الباركود');return false;} const r=importApply(importRecs(P,window._impMap),document.getElementById('xi_stock').checked); alert(`تم: ${r.add} مادة جديدة، ${r.upd} محدّثة`); if(view==='items') vItems(); }},{t:'إلغاء'}]);
     const s=document.getElementById('xi_sh'); if(s) s.onchange=()=>{ si=+s.value; P=importPrep(sheets,si); window._impMap=P.map.slice(); draw(); };
@@ -554,7 +555,7 @@ function importApply(recs,doStock){
   let add=0,upd=0; impIndex();
   recs.forEach(rec=>{ let it=importFindItem(rec); const isNew=!it; if(isNew){ it={id:uid(),stocks:{},stock:0,cat:'',unit:'قطعة',cost:0,price:0,min:0,bundles:[],img:'',vat:'',offerPrice:'',offerFrom:'',offerTo:''}; }
     if(window._impNl&&rec.name!=null){ it.names=Object.assign({},it.names||{},{nl:String(rec.name)}); }
-    it.zd=1; it.zdt=Date.now();
+    if(window._impZd){ it.zd=1; it.zdt=Date.now(); }
     if(rec.name!=null) it.name=String(rec.name); if(!it.name) it.name=String(rec.barcode||''); if(rec.barcode!=null) it.barcode=String(rec.barcode); if(rec.itemNo!=null) it.itemNo=String(rec.itemNo);
     if(rec.unit!=null) it.unit=String(rec.unit); if(rec.price!=null) it.price=num(rec.price); if(rec.cost!=null) it.cost=num(rec.cost); if(rec.min!=null) it.min=num(rec.min);
     if(rec.offerPrice!=null) it.offerPrice=num(rec.offerPrice); if(rec.offerFrom!=null) it.offerFrom=String(rec.offerFrom); if(rec.offerTo!=null) it.offerTo=String(rec.offerTo);
