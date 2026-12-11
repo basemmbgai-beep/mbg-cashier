@@ -1,0 +1,26 @@
+name: Build hwcheck tool
+on:
+  push:
+    branches: [hwcheck]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile
+        shell: powershell
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:exe /out:hwcheck.exe /r:System.Management.dll /r:System.Drawing.dll tools\hwcheck\HwCheck.cs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-Item hwcheck.exe
+      - name: Publish release asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view hwcheck-tool >/dev/null 2>&1 || gh release create hwcheck-tool --title "Hardware check tool" --notes "Standalone tool: scans printers, COM ports, scale baud, cash drawer." --prerelease --target "$GITHUB_SHA"
+          gh release upload hwcheck-tool hwcheck.exe --clobber
