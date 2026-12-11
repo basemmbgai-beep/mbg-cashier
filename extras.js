@@ -1965,14 +1965,13 @@ const layNode=id=>layCfg().nodes.find(n=>n.id===id);
 function layActive(){ let g=layNode(layG); if(!g||g.parent){ g=layKids('')[0]; layG=g?g.id:''; } if(!g){ layS=''; return null; } const k=layKids(g.id); let s=layNode(layS); if(!s||s.parent!==g.id) s=k[0]||null; layS=s?s.id:''; return s||g; }
 function layStyle(){ const L=layCfg(); return `direction:ltr;overflow:hidden;display:grid;grid-template-columns:repeat(${L.cols+2},minmax(0,1fr));grid-template-rows:repeat(${L.rows},minmax(0,1fr));grid-auto-rows:auto;`; }
 function layHtml(edit){
-  const L=layCfg(), act=layActive(), tops=layKids(''), subs=layG?layKids(layG):[], cc=L.cols, sp=L.ispan||1, ir=Math.max(1,Math.floor(L.rows/sp));
+  const L=layCfg(), act=layActive(), tops=layKids('').slice(0,10), subs=(layG?layKids(layG):[]).slice(0,10), cc=L.cols, sp=L.ispan||1, ir=Math.max(1,Math.floor(L.rows/sp));
   const T=(col,row,style,click,img,name,sub,pen)=>`<div class="pt" style="grid-column:${col};grid-row:${row};${style}" onclick="${click}">${img?`<img src="${img}">`:''}<span dir="auto">${esc(name)}</span>${sub?`<i>${sub}</i>`:''}${pen?`<u onclick="event.stopPropagation();layNodeDlg('${pen}')" style="position:absolute;top:2px;right:2px;text-decoration:none;background:#fff;color:#000;border-radius:8px;padding:0 5px;font-size:14px">✏️</u>`:''}</div>`;
   const E=(col,row,click)=>edit?`<div class="pt" style="grid-column:${col};grid-row:${row};background:rgba(120,130,150,.22);border:1px dashed #667;box-shadow:none;align-items:center;justify-content:center;color:#556;font-size:22px" onclick="${click}">+</div>`:'';
-  let h='';
-  for(let r=0;r<L.rows;r++){
-    const t=tops[r]; h+=t?T(cc+2,r+1,tileCss(t.color,'#222')+(t.id===layG?';outline:3px solid #fff;outline-offset:-3px':'')+';align-items:center',edit?`layG='${t.id}';layS='';layEdit()`:`layG='${t.id}';layS='';tilesRender()`,t.img,t.name,'',edit?t.id:''):E(cc+2,r+1,`layNodeDlg('','')`);
-    if(layG){ const s=subs[r]; h+=s?T(cc+1,r+1,tileCss(s.color,'#c62828')+(s.id===layS?';outline:3px solid #fff;outline-offset:-3px':'')+';align-items:center',edit?`layS='${s.id}';layEdit()`:`layS='${s.id}';tilesRender()`,s.img,s.name,'',edit?s.id:''):E(cc+1,r+1,`layNodeDlg('','${layG}')`); }
-  }
+  const col=(list,gc,def,selId,newClick,pickJs,cnt)=>{ const N=Math.min(10,Math.max(list.length+(edit&&list.length<10?1:0),cnt||0,3));
+    return `<div class="lgcol" style="grid-column:${gc};grid-row:1 / -1;--n:${N}">`+list.map(t=>T('auto','auto',tileCss(t.color,def)+(t.id===selId?';outline:3px solid #fff;outline-offset:-3px':'')+';align-items:center;justify-content:center',pickJs(t.id,edit),t.img,t.name,'',edit?t.id:'').replace('grid-column:auto;grid-row:auto;','')).join('')+(edit&&list.length<10?`<div class="pt" style="background:rgba(120,130,150,.22);border:1px dashed #667;box-shadow:none;align-items:center;justify-content:center;color:#556;font-size:22px" onclick="${newClick}">+</div>`:'')+`</div>`; };
+  let h=col(tops,cc+2,'#222',layG,`layNodeDlg('','')`,(id,e)=>e?`layG='${id}';layS='';layEdit()`:`layG='${id}';layS='';tilesRender()`,L.gcount);
+  if(layG) h+=col(subs,cc+1,'#c62828',layS,`layNodeDlg('','${layG}')`,(id,e)=>e?`layS='${id}';layEdit()`:`layS='${id}';tilesRender()`,L.scount);
   for(let r=0;r<ir;r++){ const gr=`${r*sp+1} / span ${sp}`;
     for(let c=0;c<cc;c++){ const cell=act&&act.cells&&act.cells[r+','+c], it=cell&&itemById(cell.itemId);
       if(cell&&cell.dep){ h+=T(c+1,gr,'background:#e8f0fc;color:#1b4fa8',edit?`layCellDlg('${r},${c}')`:`depQuickDlg()`,depName()==='Statiegeld'?DEP_LOGO:DEP_ICON,depName()); continue; }
@@ -1980,16 +1979,17 @@ function layHtml(edit){
       else if(act) h+=E(c+1,gr,`layCellDlg('${r},${c}')`); } }
   return h;
 }
+(function(){const st=document.createElement('style');st.textContent='.lgcol{container-type:size;display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;min-height:0;min-width:0}.lgcol .pt{--sz:min(100cqw,calc((100cqh - 6px*var(--n))/var(--n)));flex:none;width:var(--sz);aspect-ratio:1/1;height:auto;border-radius:14px;overflow:hidden}.lgcol .pt span{font-size:max(8px,calc(var(--sz)*.2));padding:1px 2px;line-height:1.05;background:transparent;text-shadow:0 1px 2px rgba(0,0,0,.6);overflow-wrap:anywhere}';document.head.appendChild(st);})();
 (function(){ const o=tilesRender; tilesRender=function(){ const L=layCfg(), g=document.getElementById('pgrid'); if(g&&L.on&&L.nodes.length){ g.classList.remove('cv'); g.style.cssText=layStyle(); g.innerHTML=layHtml(false); return; } if(g) g.removeAttribute('style'); return o.apply(this,arguments); }; })();
 function layEdit(){
   if(!(cu&&cu.role==='manager')) return alert('هذه الإعدادات للمدير فقط');
   const L=layCfg(); layActive();
-  modal('🎛 تخصيص شاشة الكاشير',`<div class="bar"><label class="f"><span><input type="checkbox" style="width:auto" ${L.on?'checked':''} onchange="layCfg().on=this.checked;save();if(typeof tilesRender==='function')tilesRender()"> استخدام هذه الشاشة بالكاشير</span></label><label class="f"><span>أعمدة المواد</span><input id="ly_c" type="number" min="2" max="10" value="${L.cols}" style="width:70px" onchange="laySize()"></label><label class="f"><span>الصفوف</span><input id="ly_r" type="number" min="2" max="12" value="${L.rows}" style="width:70px" onchange="laySize()"></label></div>
+  modal('🎛 تخصيص شاشة الكاشير',`<div class="bar"><label class="f"><span><input type="checkbox" style="width:auto" ${L.on?'checked':''} onchange="layCfg().on=this.checked;save();if(typeof tilesRender==='function')tilesRender()"> استخدام هذه الشاشة بالكاشير</span></label><label class="f"><span>أعمدة المواد</span><input id="ly_c" type="number" min="2" max="10" value="${L.cols}" style="width:70px" onchange="laySize()"></label><label class="f"><span>الصفوف</span><input id="ly_r" type="number" min="2" max="12" value="${L.rows}" style="width:70px" onchange="laySize()"></label><label class="f"><span>أزرار القائمة الرئيسية (حتى 10)</span><input id="ly_g" type="number" min="3" max="10" value="${L.gcount||Math.min(10,Math.max(5,layKids('').length))}" style="width:70px" onchange="laySize()"></label><label class="f"><span>أزرار القائمة الفرعية (حتى 10)</span><input id="ly_s" type="number" min="3" max="10" value="${L.scount||7}" style="width:70px" onchange="laySize()"></label></div>
    <div class="muted" style="font-size:13px">العمود الأيمن = الأقسام الرئيسية، الذي يليه = الفرعية. اضغط قسماً لاختياره ورؤية أزراره، وزر ✏️ على القسم لتعديل اسمه ولونه وصورته. اضغط أي مربع مادة لتعديله، أو ＋ لإضافة. المربعات الفارغة ما بتظهر عند البيع.</div><div class="bar"><button onclick="laySeed()">↻ ملء تلقائي من التصنيفات والمواد</button></div>
    <div class="pgrid" style="${layStyle()}height:430px;min-width:720px">${layHtml(true)}</div>`,[{t:'تم',big:1}]);
   const w=document.querySelector('#modal .win'); if(w) w.classList.add('full');
 }
-function laySize(){ const L=layCfg(); L.cols=Math.max(2,Math.min(10,Math.round(num(val('ly_c')))||6)); L.rows=Math.max(2,Math.min(12,Math.round(num(val('ly_r')))||4)); save(); layEdit(); }
+function laySize(){ const L=layCfg(); L.cols=Math.max(2,Math.min(10,Math.round(num(val('ly_c')))||6)); L.rows=Math.max(2,Math.min(12,Math.round(num(val('ly_r')))||4)); L.gcount=Math.max(3,Math.min(10,Math.round(num(val('ly_g')))||5)); L.scount=Math.max(3,Math.min(10,Math.round(num(val('ly_s')))||7)); save(); layEdit(); }
 function layFindDlg(q){ const e=document.getElementById('ly_res'); if(!e) return; q=String(q||'').trim().toLowerCase(); if(!q){ e.innerHTML=''; return; }
   const r=db.items.filter(i=>(dispName(i)+' '+(i.barcode||'')+' '+(i.itemNo||'')).toLowerCase().includes(q)).slice(0,10);
   e.innerHTML=r.map(i=>`<div style="padding:8px;border-bottom:1px solid #ccd;cursor:pointer" onclick="layPick('${i.id}')" dir="auto">${esc(dispName(i))} <span class="muted">${fmt(curPrice(i))}</span></div>`).join('')||'<div class="muted">لا نتائج</div>'; }
@@ -2173,11 +2173,11 @@ function laySeed(silent){
   const hs=[1,2,3,4,5,6,7].map(n=>({id:uid(),name:'رئيسية '+n,color:'',img:'',parent:home.id,cells:{}})); hs.forEach(x=>nodes.push(x));
   const bag=[['Draagtas klein','كيس تسوق صغير',21],['Draagtas middel','كيس تسوق وسط',21],['Draagtas groot','كيس تسوق كبير',21],['Stoffen tas','كيس تسوق قماش',21],['Eieren 30','بيض 30 بيضة',9],['Eieren 10','بيض 10 بيضات',9]].map(x=>layEnsureItem(x[0],x[1],x[2]));
   const c1={}; let k=0; if(depOn()){ c1['0,0']={dep:true}; k=1; } bag.forEach(it=>{ c1[Math.floor(k/L.cols)+','+(k%L.cols)]={itemId:it.id,label:'',color:'',img:''}; k++; }); hs[0].cells=c1;
-  tops.forEach(c=>{
+  tops.slice(0,8).forEach(c=>{
     const g={id:uid(),name:c.name,color:c.color||'',img:c.img||'',parent:'',cells:{}}; nodes.push(g);
     const subs=db.categories.filter(x=>x.parent===c.id).slice(0,L.rows);
     if(subs.length){ subs.forEach(sc=>{ const n={id:uid(),name:sc.name,color:sc.color||'',img:sc.img||'',parent:g.id,cells:{}}; fill(n,catDescendants(sc.id)); nodes.push(n); }); } else fill(g,catDescendants(c.id)); });
-  L.nodes=nodes; L.on=true; L.seeded=true; L.fruitDone=true; layFruit(); layG=home.id; layS=hs[0].id; save();
+  L.nodes=nodes; L.on=true; L.seeded=true; L.fruitDone=true; layFruit(); L.gcount=Math.min(10,Math.max(5,L.nodes.filter(n=>!n.parent).length)); L.scount=7; layG=home.id; layS=hs[0].id; save();
   if(!silent){ layEdit(); } if(typeof tilesRender==='function') tilesRender(); }
 function layFruit(){
   const L=layCfg(); if(L.nodes.some(n=>!n.parent&&n.name==='الفواكه')) return;
