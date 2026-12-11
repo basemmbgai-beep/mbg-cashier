@@ -1909,7 +1909,7 @@ function xfDlg(){
 function depSync(){
   if(typeof cart==='undefined'||!Array.isArray(cart)) return;
   if(!depOn()){ if(cart.some(l=>l.dep)) cart=cart.filter(l=>!l.dep); return; }
-  const cur0=cart[sel]; const base=cart.filter(l=>!l.dep); const out=[];
+  const cur0=cart[sel]; const base=cart.filter(l=>!l.dep||l.solo); const out=[];
   base.forEach(l=>{ out.push(l); const it=l.itemId&&!l.weighed&&!l.dep?itemById(l.itemId):null; if(it&&num(it.deposit)>0&&l.qty&&!l.nodep){ const d=num(it.deposit); out.push({dep:true,depFor:l.itemId,name:depName()+' — '+(l.name||it.name),qty:l.qty,price:d,cost:d,vat:0,manual:true,noOffer:true,cl:false}); } });
   const had=cart.some(l=>l.dep); if(!had&&out.length===cart.length) return;
   cart=out; sel=cur0&&!cur0.dep?cart.indexOf(cur0):Math.min(sel,cart.length-1);
@@ -1918,7 +1918,7 @@ function depSync(){
 (function(){ const o=payStart; payStart=function(){ try{ depSync(); }catch(e){} return o.apply(this,arguments); }; })();
 (function(){ const o=payQuick; payQuick=function(){ try{ depSync(); }catch(e){} return o.apply(this,arguments); }; })();
 
-function dFold(lines){ const out=[]; (lines||[]).forEach((l,i)=>{ if(l.dep) return; const n=lines[i+1]; if(n&&n.dep&&n.depFor===l.itemId){ const d=num(n.price); out.push({...l,_li:i,_o:l,price:r2(num(l.price)+d),sum:r2(lineTotal(l)+lineTotal(n)),dn:{d,q:n.qty,t:r2(lineTotal(n))}}); } else out.push({...l,_li:i}); }); return out; }
+function dFold(lines){ const out=[]; (lines||[]).forEach((l,i)=>{ if(l.dep&&!l.solo) return; const n=lines[i+1]; if(n&&n.dep&&n.depFor===l.itemId){ const d=num(n.price); out.push({...l,_li:i,_o:l,price:r2(num(l.price)+d),sum:r2(lineTotal(l)+lineTotal(n)),dn:{d,q:n.qty,t:r2(lineTotal(n))}}); } else out.push({...l,_li:i}); }); return out; }
 function dTxt(l,plain){ const n=l.dn; if(!n) return ''; const c=plain?(db.settings.currency||'€'):cur().trim(); return depName()+' '+fmt(n.d)+'×'+n.q+' = '+fmt(n.t)+' '+c; }
 function dNote(l){ return l.dn?`<div class="muted" style="font-size:12px">♻ ${dTxt(l)}</div>`:''; }
 function dWrap(l,html){ return html+(l.dn?`<div class="rs" style="font-size:10px">${dTxt(l)}</div>`:''); }
@@ -2076,3 +2076,15 @@ function depBulk(){
   modal('♻ '+depName()+' — '+esc(catById(selCat).name)+' ('+list.length+' مادة)',`<div class="bar"><button onclick="document.getElementById('db_v').value='0.15'">0.15</button><button onclick="document.getElementById('db_v').value='0.25'">0.25</button><button onclick="document.getElementById('db_v').value='0'">0 (إلغاء)</button></div><label class="f"><span>مبلغ الوديعة لكل المواد</span><input id="db_v" type="number" step="0.01" value="0.15"></label><div class="muted">بتنطبق على كل مواد هذا التصنيف. بعدها عدّل الكبيرة (نصف لتر وأكثر) لوحدها إلى 0.25.</div>`,
    [{t:'تطبيق',big:1,fn:()=>{ const v=num(val('db_v'))||0; list.forEach(i=>{i.deposit=v;i.zd=1;i.zdt=Date.now();}); save(); itemsRender(); posToast('تم: '+list.length+' مادة'); }},{t:'إلغاء'}]); }
 (function(){ const o=itBar; itBar=function(){ o(); const b=document.getElementById('itbar'); if(b&&depOn()) b.insertAdjacentHTML('beforeend','<button onclick="depBulk()">♻ Statiegeld للتصنيف</button>'); }; })();
+
+
+/* ===== زر Statiegeld على شاشة الكاشير (مستقل): يسأل العدد ويضيف سطر وديعة بدون ضريبة ===== */
+var DEP_ICON='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#2e9e4f" stroke-width="6"/><g fill="none" stroke="#2e9e4f" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M34 40 L50 14 L66 40"/><path d="M72 52 L86 76 L58 78"/><path d="M42 78 L14 76 L28 52"/></g><g fill="#2e9e4f"><path d="M26 46 l16 -2 l-6 -12z"/><path d="M80 58 l-14 8 l12 8z"/><path d="M50 86 l12 -12 l-24 0z"/></g></svg>');
+function depQuickDlg(){
+  const last=num(localStorage.getItem('mbg_depv'))||0.15;
+  modal('♻ '+esc(depName()),`<div class="bar"><button onclick="document.getElementById('dq_v').value='0.15'">0.15</button><button onclick="document.getElementById('dq_v').value='0.25'">0.25</button></div><label class="f"><span>مبلغ ${esc(depName())} للعبوة</span><input id="dq_v" type="number" step="0.01" value="${last}"></label><label class="f"><span>العدد</span><input id="dq_n" type="number" min="1" value="1" style="font-size:28px"></label>`,
+   [{t:'إضافة',big:1,fn:()=>{ const d=num(val('dq_v')), n=num(val('dq_n')); if(!(d>0)||!(n>0)){ alert('اكتب المبلغ والعدد'); return false; } try{localStorage.setItem('mbg_depv',d);}catch(e){} doneSale=null;
+     const ex=cart.findIndex(l=>l.solo&&Math.abs(l.price-d)<0.005); if(ex>=0) cart[ex].qty=r3(cart[ex].qty+n); else cart.push({dep:true,solo:true,name:depName(),qty:n,price:d,cost:d,vat:0,manual:true,noOffer:true,cl:false}); sel=cart.length-1; cartRender(); const s=$('#scan'); if(s) s.focus(); }},{t:'إلغاء'}]);
+  setTimeout(()=>{ const e=document.getElementById('dq_n'); if(e){ e.focus(); e.select(); e.addEventListener('keydown',ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); document.querySelector('#mfoot button').click(); } }); } },60);
+}
+(function(){ const o=tilesRender; tilesRender=function(){ const r=o.apply(this,arguments); try{ if(depOn()&&!cashCat){ const it=document.querySelector('#pgrid .pitems'); if(it) it.insertAdjacentHTML('beforeend',`<div class="pt" style="background:#e6f6ea;color:#1e7a3a" onclick="depQuickDlg()"><img src="${DEP_ICON}" style="object-fit:contain;padding:6px 6px 26px"><span dir="auto">${esc(depName())}</span></div>`); } }catch(e){} return r; }; })();
