@@ -1959,46 +1959,42 @@ function depName(){ const c=String((db&&db.settings&&db.settings.country)||'').t
 function depOn(){ const c=String((db&&db.settings&&db.settings.country)||'').trim(); const ar=/syria|سوريا|سورية|egypt|مصر|jordan|الأردن|lebanon|لبنان|iraq|العراق|saudi|السعود|emirates|الإمارات|kuwait|الكويت|qatar|قطر|morocco|المغرب|algeria|الجزائر|tunisia|تونس|libya|ليبيا|yemen|اليمن|oman|عمان|bahrain|البحرين|sudan|السودان|palestin|فلسطين/i.test(c); return ar?db.settings.depOn===true:true; }
 
 /* ===== تخصيص شاشة الكاشير: شجرة مجموعات (عمود أيمن) + مجموعات فرعية + شبكة أزرار مواد مختارة فقط ===== */
-const layCfg=()=>{ const s=db.settings; if(!s.lay) s.lay={on:false,cols:6,rows:4,nodes:[]}; const l=s.lay; l.nodes=l.nodes||[]; l.cols=l.cols||6; l.rows=l.rows||4; return l; };
+const layCfg=()=>{ const s=db.settings; if(!s.lay) s.lay={on:false,cols:5,rows:5,nodes:[],v3:true,ispan:1}; const l=s.lay; if(!l.v3){ l.v3=true; l.nodes=[]; l.seeded=false; l.fruitDone=false; l.cols=5; l.rows=5; l.ispan=1; } l.nodes=l.nodes||[]; l.cols=l.cols||5; l.rows=l.rows||5; return l; };
 let layG='', layS='';
 const layKids=pid=>layCfg().nodes.filter(n=>(n.parent||'')===pid);
 const layNode=id=>layCfg().nodes.find(n=>n.id===id);
 function layActive(){ let g=layNode(layG); if(!g||g.parent){ g=layKids('')[0]; layG=g?g.id:''; } if(!g){ layS=''; return null; } const k=layKids(g.id); let s=layNode(layS); if(!s||s.parent!==g.id) s=k[0]||null; layS=s?s.id:''; return s||g; }
 var layP1=0,layP2=0;
-function layDims(edit){
-  const L=layCfg(); layActive(); const g=document.getElementById('pgrid');
-  const gw=1, sw=layG?1:0, W=(edit?720:(g&&g.clientWidth))||950, ec=edit?L.cols:Math.max(1,Math.min(L.cols,Math.floor((W-(gw+sw)*80)/110)));
-  return {gw,sw,N1:6,N2:6,ec,gp:6,sp2:6};
-}
-function layStyle(edit){ const L=layCfg(), d=layDims(edit); return `direction:ltr;overflow:hidden;display:grid;grid-template-columns:repeat(${d.ec},minmax(0,1fr)) repeat(${d.gw+d.sw},80px);grid-template-rows:repeat(${L.rows},minmax(0,1fr));grid-auto-rows:auto;`; }
+function layStyle(edit){ const L=layCfg(); layActive(); return `direction:ltr;overflow:hidden;display:grid;gap:6px;padding:4px;grid-template-columns:repeat(${L.cols+(layG?2:1)},minmax(0,1fr));grid-template-rows:repeat(${L.rows},minmax(0,1fr));`; }
 function layHtml(edit){
-  const L=layCfg(), act=layActive(), tops=layKids(''), subs=(layG?layKids(layG):[]), cc=L.cols, sp=L.ispan||1, ir=Math.max(1,Math.floor(L.rows/sp));
-  const T=(col,row,style,click,img,name,sub,pen)=>`<div class="pt" style="grid-column:${col};grid-row:${row};${style}" onclick="${click}">${img?`<img src="${img}">`:''}<span dir="auto">${esc(name)}</span>${sub?`<i>${sub}</i>`:''}${pen?`<u onclick="event.stopPropagation();layNodeDlg('${pen}')" style="position:absolute;top:2px;right:2px;text-decoration:none;background:#fff;color:#000;border-radius:8px;padding:0 5px;font-size:14px">✏️</u>`:''}</div>`;
-  const E=(col,row,click)=>edit?`<div class="pt" style="grid-column:${col};grid-row:${row};background:rgba(120,130,150,.22);border:1px dashed #667;box-shadow:none;align-items:center;justify-content:center;color:#556;font-size:22px" onclick="${click}">+</div>`:'';
-  const col=(all,gc,def,selId,newClick,pickJs,pk)=>{ const P=pk==='1'?'layP1':'layP2', pg=window[P]||0, big=all.length>6, per=big?5:6, pages=Math.max(1,Math.ceil(all.length/per)); const cur=Math.min(pg,pages-1); const list=all.slice(cur*per,cur*per+per);
-    const nav=big?`<div class="pt" style="background:#37465f;color:#fff;align-items:center;justify-content:center;font-size:20px" onclick="${P}=(${cur}+1)%${pages};${edit?'layEdit()':'tilesRender()'}">${cur+1}/${pages} ⟳</div>`:'';
-    return `<div class="lgcol" style="grid-column:${gc};grid-row:1 / -1;--k:1;--p:6">`+list.map(t=>T('auto','auto',tileCss(t.color,def)+(t.id===selId?';outline:3px solid #fff;outline-offset:-3px':'')+';align-items:center;justify-content:center',pickJs(t.id,edit),t.img,t.name,'',edit?t.id:'').replace('grid-column:auto;grid-row:auto;','')).join('')+(edit&&all.length<6?`<div class="pt" style="background:rgba(120,130,150,.22);border:1px dashed #667;box-shadow:none;align-items:center;justify-content:center;color:#556;font-size:22px" onclick="${newClick}">+</div>`:'')+(edit&&big&&cur===pages-1?`<div class="pt" style="background:rgba(120,130,150,.22);border:1px dashed #667;box-shadow:none;align-items:center;justify-content:center;color:#556;font-size:22px" onclick="${newClick}">+</div>`:'')+nav+`</div>`; };
-  const D=layDims(edit);
-  let h=col(tops,`${D.ec+D.sw+1} / span ${D.gw}`,'#222',layG,`layNodeDlg('','')`,(id,e)=>e?`layG='${id}';layS='';layEdit()`:`layG='${id}';layS='';tilesRender()`,'1');
-  if(layG) h+=col(subs,`${D.ec+1} / span ${D.sw}`,'#c62828',layS,`layNodeDlg('','${layG}')`,(id,e)=>e?`layS='${id}';layEdit()`:`layS='${id}';tilesRender()`,'2');
-  for(let r=0;r<ir;r++){ const gr=`${r*sp+1} / span ${sp}`;
-    for(let c=0;c<D.ec;c++){ const cell=act&&act.cells&&act.cells[r+','+c], it=cell&&itemById(cell.itemId);
-      if(cell&&cell.dep){ h+=T(c+1,gr,'background:#e8f0fc;color:#1b4fa8',edit?`layCellDlg('${r},${c}')`:`depQuickDlg()`,depName()==='Statiegeld'?DEP_LOGO:DEP_ICON,depName()); continue; }
-      if(it) h+=T(c+1,gr,tileCss(cell.color||it.qcolor),edit?`layCellDlg('${r},${c}')`:`tileItem('${it.id}')`,cell.img||it.img,cell.label||dispName(it),fmt(curPrice(it))+(it.weighed?'/kg':''));
+  const L=layCfg(), act=layActive(), tops=layKids(''), subs=(layG?layKids(layG):[]), cc=L.cols, R=L.rows;
+  const T=(col,row,style,click,img,name,sub,pen)=>`<div class="pt lt${img?' hi':''}" style="grid-column:${col};grid-row:${row};${style}" onclick="${click}">${img?`<img src="${img}">`:''}<span dir="auto">${esc(name)}</span>${sub?`<i>${sub}</i>`:''}${pen?`<u onclick="event.stopPropagation();layNodeDlg('${pen}')" style="position:absolute;top:3px;right:3px;z-index:3;text-decoration:none;background:#fff;color:#000;border-radius:8px;padding:0 5px;font-size:14px">✏️</u>`:''}</div>`;
+  const E=(col,row,click)=>edit?`<div class="pt lt" style="grid-column:${col};grid-row:${row};background:rgba(120,130,150,.22);border:1px dashed #667;box-shadow:none;color:#556;font-size:26px" onclick="${click}">+</div>`:'';
+  const col=(all,gc,def,selId,newClick,pickJs,pk)=>{ const P=pk==='1'?'layP1':'layP2', pg=window[P]||0, big=all.length>R, per=big?R-1:R, pages=Math.max(1,Math.ceil(all.length/per)), cur=Math.min(pg,pages-1), list=all.slice(cur*per,cur*per+per); let h='';
+    list.forEach((t,k)=>{ h+=T(gc,k+1,tileCss(t.color,def)+(t.id===selId?';outline:4px solid #fff;outline-offset:-4px':''),pickJs(t.id,edit),t.img,t.name,'',edit?t.id:''); });
+    if(edit&&list.length<per) h+=E(gc,list.length+1,newClick); else if(edit&&big&&cur===pages-1&&false) h+='';
+    if(big) h+=`<div class="pt lt" style="grid-column:${gc};grid-row:${R};background:#37465f;color:#fff;font-size:22px" onclick="${P}=(${cur}+1)%${pages};${edit?'layEdit()':'tilesRender()'}"><span>${cur+1}/${pages} ⟳</span></div>`;
+    return h; };
+  let h=col(tops,cc+(layG?2:1),'#d50000',layG,`layNodeDlg('','')`,(id,e)=>e?`layG='${id}';layS='';layEdit()`:`layG='${id}';layS='';tilesRender()`,'1');
+  if(layG) h+=col(subs,cc+1,'#ff6a00',layS,`layNodeDlg('','${layG}')`,(id,e)=>e?`layS='${id}';layEdit()`:`layS='${id}';tilesRender()`,'2');
+  for(let r=0;r<R;r++){ const gr=r+1;
+    for(let c=0;c<cc;c++){ const cell=act&&act.cells&&act.cells[r+','+c], it=cell&&itemById(cell.itemId);
+      if(cell&&cell.dep){ h+=T(c+1,gr,'background:'+(cell.color||'#e8f0fc')+';color:#1b4fa8',edit?`layCellDlg('${r},${c}')`:`depQuickDlg()`,cell.img||(depName()==='Statiegeld'?DEP_LOGO:DEP_ICON),cell.label||depName()); continue; }
+      if(it) h+=T(c+1,gr,tileCss(cell.color||it.qcolor,'#d50000'),edit?`layCellDlg('${r},${c}')`:`tileItem('${it.id}')`,cell.img||it.img,cell.label||dispName(it),fmt(curPrice(it))+(it.weighed?'/kg':''));
       else if(act) h+=E(c+1,gr,`layCellDlg('${r},${c}')`); } }
   return h;
 }
-(function(){const st=document.createElement('style');st.textContent='.lgcol{container-type:size;display:grid;grid-auto-flow:column;grid-template-columns:repeat(var(--k),1fr);grid-template-rows:repeat(var(--p),1fr);place-items:center;direction:rtl;min-height:0;min-width:0}.lgcol .pt{--sz:min(calc(100cqw/var(--k) - 6px),calc(100cqh/var(--p) - 6px));width:var(--sz);height:var(--sz);border-radius:14px;overflow:hidden}.lgcol .pt span{font-size:max(9px,calc(var(--sz)*.17));padding:1px 3px;line-height:1.1;background:transparent;text-shadow:0 1px 2px rgba(0,0,0,.6);overflow-wrap:anywhere}';document.head.appendChild(st);})();
+(function(){const st=document.createElement('style');st.textContent='.pgrid .pt.lt{container-type:size;align-items:center;justify-content:center;text-align:center;border-radius:18px;color:#fff;min-height:0;min-width:0}.pgrid .pt.lt span{position:relative;z-index:2;display:block;width:100%;box-sizing:border-box;padding:2px 6px;background:none;font-weight:900;font-size:clamp(13px,17cqw,40px);line-height:1.12;text-shadow:0 2px 4px rgba(0,0,0,.55);overflow-wrap:anywhere}.pgrid .pt.lt.hi img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}.pgrid .pt.lt.hi span{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.65));font-size:clamp(12px,11cqw,26px);padding:14px 4px 4px}.pgrid .pt.lt i{position:absolute;z-index:3;top:4px;left:4px;font-style:normal;font-size:clamp(11px,8cqw,18px);font-weight:700;background:#f59f00;color:#000;border-radius:8px;padding:1px 6px}';document.head.appendChild(st);})();
 (function(){ const o=tilesRender; tilesRender=function(){ const L=layCfg(), g=document.getElementById('pgrid'); if(g&&L.on&&L.nodes.length){ g.classList.remove('cv'); g.style.cssText=layStyle(false); g.innerHTML=layHtml(false); return; } if(g) g.removeAttribute('style'); return o.apply(this,arguments); }; })();
 function layEdit(){
   if(!(cu&&cu.role==='manager')) return alert('هذه الإعدادات للمدير فقط');
   const L=layCfg(); layActive();
-  modal('🎛 تخصيص شاشة الكاشير',`<div class="bar"><label class="f"><span><input type="checkbox" style="width:auto" ${L.on?'checked':''} onchange="layCfg().on=this.checked;save();if(typeof tilesRender==='function')tilesRender()"> استخدام هذه الشاشة بالكاشير</span></label><label class="f"><span>أعمدة المواد</span><input id="ly_c" type="number" min="2" max="10" value="${L.cols}" style="width:70px" onchange="laySize()"></label><label class="f"><span>الصفوف</span><input id="ly_r" type="number" min="2" max="12" value="${L.rows}" style="width:70px" onchange="laySize()"></label></div>
+  modal('🎛 تخصيص شاشة الكاشير',`<div class="bar"><label class="f"><span><input type="checkbox" style="width:auto" ${L.on?'checked':''} onchange="layCfg().on=this.checked;save();if(typeof tilesRender==='function')tilesRender()"> استخدام هذه الشاشة بالكاشير</span></label><label class="f"><span>أعمدة المواد</span><input id="ly_c" type="number" min="2" max="10" value="${L.cols}" style="width:70px" onchange="laySize()"></label><label class="f"><span>الصفوف</span><input id="ly_r" type="number" min="3" max="8" value="${L.rows}" style="width:70px" onchange="laySize()"></label></div>
    <div class="muted" style="font-size:13px">العمود الأيمن = الأقسام الرئيسية، الذي يليه = الفرعية. اضغط قسماً لاختياره ورؤية أزراره، وزر ✏️ على القسم لتعديل اسمه ولونه وصورته. اضغط أي مربع مادة لتعديله، أو ＋ لإضافة. المربعات الفارغة ما بتظهر عند البيع.</div><div class="bar"><button onclick="laySeed()">↻ ملء تلقائي من التصنيفات والمواد</button></div>
    <div class="pgrid" style="${layStyle(true)}height:430px;min-width:720px">${layHtml(true)}</div>`,[{t:'تم',big:1}]);
   const w=document.querySelector('#modal .win'); if(w) w.classList.add('full');
 }
-function laySize(){ const L=layCfg(); L.cols=Math.max(2,Math.min(10,Math.round(num(val('ly_c')))||6)); L.rows=Math.max(2,Math.min(12,Math.round(num(val('ly_r')))||4)); save(); layEdit(); }
+function laySize(){ const L=layCfg(); L.cols=Math.max(2,Math.min(8,Math.round(num(val('ly_c')))||5)); L.rows=Math.max(3,Math.min(8,Math.round(num(val('ly_r')))||5)); save(); layEdit(); }
 function layFindDlg(q){ const e=document.getElementById('ly_res'); if(!e) return; q=String(q||'').trim().toLowerCase(); if(!q){ e.innerHTML=''; return; }
   const r=db.items.filter(i=>(dispName(i)+' '+(i.barcode||'')+' '+(i.itemNo||'')).toLowerCase().includes(q)).slice(0,10);
   e.innerHTML=r.map(i=>`<div style="padding:8px;border-bottom:1px solid #ccd;cursor:pointer" onclick="layPick('${i.id}')" dir="auto">${esc(dispName(i))} <span class="muted">${fmt(curPrice(i))}</span></div>`).join('')||'<div class="muted">لا نتائج</div>'; }
@@ -2169,7 +2165,7 @@ function pFit(){
 window.addEventListener('resize',()=>{ try{ pFit(); }catch(e){} });
 
 
-/* ملء أولي للتخصيص: قسم «الرئيسية» (رئيسية 1..6، وفي رئيسية 1: Statiegeld وأكياس وبيض) ثم الأقسام من شجرة التصنيفات */
+/* ملء أولي للتخصيص: قسم «الرئيسية» (رئيسية 1..5، وفي رئيسية 1: Statiegeld وأكياس وبيض) ثم الأقسام من شجرة التصنيفات */
 function layEnsureItem(name,ar,vat){ let it=db.items.find(i=>i.name===name); if(it) return it;
   it={id:uid(),serial:nextSerial(),barcode:'',name,cat:'',unit:'قطعة',cost:0,price:0,stock:0,stocks:{},min:0,vat,names:{ar},zd:1,zdt:Date.now()}; db.items.push(it); return it; }
 function laySeed(silent){
@@ -2177,9 +2173,9 @@ function laySeed(silent){
   const cap=L.cols*L.rows;
   const fill=(node,ids)=>{ const its=db.items.filter(i=>!i.hidden&&ids.some(d=>inCat(i,d))).slice(0,L.cols*Math.max(1,Math.floor(L.rows/(L.ispan||1)))); node.cells={}; its.forEach((it,k)=>{ node.cells[Math.floor(k/L.cols)+','+(k%L.cols)]={itemId:it.id,label:'',color:'',img:''}; }); };
   const tops=db.categories.filter(c=>!c.parent);
-  L.rows=Math.min(12,Math.max(8,tops.length+1)); L.cols=L.cols||6; L.ispan=2; const IR=Math.floor(L.rows/2);
+  L.rows=5; L.cols=5; L.ispan=1;
   const nodes=[]; const home={id:uid(),name:'الرئيسية',color:'#c62828',img:'',parent:'',cells:{}}; nodes.push(home);
-  const hs=[1,2,3,4,5,6].map(n=>({id:uid(),name:'رئيسية '+n,color:'',img:'',parent:home.id,cells:{}})); hs.forEach(x=>nodes.push(x));
+  const hs=[1,2,3,4,5].map(n=>({id:uid(),name:'رئيسية '+n,color:'',img:'',parent:home.id,cells:{}})); hs.forEach(x=>nodes.push(x));
   const bag=[['Draagtas klein','كيس تسوق صغير',21],['Draagtas middel','كيس تسوق وسط',21],['Draagtas groot','كيس تسوق كبير',21],['Stoffen tas','كيس تسوق قماش',21],['Eieren 30','بيض 30 بيضة',9],['Eieren 10','بيض 10 بيضات',9]].map(x=>layEnsureItem(x[0],x[1],x[2]));
   const c1={}; let k=0; if(depOn()){ c1['0,0']={dep:true}; k=1; } bag.forEach(it=>{ c1[Math.floor(k/L.cols)+','+(k%L.cols)]={itemId:it.id,label:'',color:'',img:''}; k++; }); hs[0].cells=c1;
   tops.slice(0,8).forEach(c=>{
@@ -2196,9 +2192,9 @@ function layFruit(){
   const bpak=db.items.find(i=>/banan.*pak|موز\s*باك/i.test((i.name||'')+' '+Object.values(i.names||{}).join(' ')))||layEnsureItem('Bananen pak','موز باك',9);
   const royal=find(/royal|ملكي/i)||layEnsureItem('Appel Royal','تفاح ملكي',9);
   const g={id:uid(),name:'الفواكه',color:'#2e9e4f',img:'',parent:'',cells:{}}; L.nodes.push(g);
-  const hs=[1,2,3,4,5,6].map(n=>({id:uid(),name:'فواكه '+n,color:'',img:'',parent:g.id,cells:{}})); hs.forEach(x=>L.nodes.push(x));
+  const hs=[1,2,3,4,5].map(n=>({id:uid(),name:'فواكه '+n,color:'',img:'',parent:g.id,cells:{}})); hs.forEach(x=>L.nodes.push(x));
   [banana,bpak,royal].forEach((it,k)=>{ hs[0].cells['0,'+k]={itemId:it.id,label:'',color:'',img:''}; });
-  const groups=L.nodes.filter(n=>!n.parent).length; if(L.rows<groups) L.rows=Math.min(12,groups); save(); }
+  save(); }
 (function(){ const o=tilesRender; tilesRender=function(){ try{ const L=layCfg(); if(!L.seeded&&!L.nodes.length&&view==='cashier'){ L.seeded=true; laySeed(true); } if(L.seeded&&L.on&&!L.fruitDone&&view==='cashier'){ L.fruitDone=true; layFruit(); } }catch(e){} return o.apply(this,arguments); }; })();
 
 /* ===== شاشة الزبون مصغّرة عائمة: تبقى فوق البرنامج، تُسحب بالإصبع/الماوس، وزر تشغيل بالأعلى ===== */
