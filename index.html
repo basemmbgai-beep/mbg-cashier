@@ -616,13 +616,13 @@ function partiesExport(){ const arr=partyTab==='customer'?db.customers:db.suppli
 function modal(title,bodyHtml,buttons){
   $('#mtitle').textContent=title; $('#mbody').innerHTML=bodyHtml;
   const f=$('#mfoot'); f.innerHTML=''; window._mcancel=null;
-  buttons.forEach(b=>{const e=document.createElement('button');e.textContent=b.t;if(b.big)e.className='big';
-    e.onclick=()=>{ if(b.fn){ const r=b.fn(); if(r===false) return; } if(!b.keep) closeModal(); }; if(/^(إلغاء|إغلاق|Cancel|Close)/.test(b.t)) window._mcancel=e; f.appendChild(e)});
+  buttons.forEach(b=>{let isC=false;const e=document.createElement('button');e.textContent=b.t;if(b.big)e.className='big';
+    e.onclick=()=>{ if(b.fn){ const r=b.fn(); if(r===false) return; } if(!b.keep){ closeModal(); if(isC&&window._mback){ window._mback=0; setTimeout(posMenu,0); } } }; isC=/^(إلغاء|إغلاق|Cancel|Close|رجوع|تم)/.test(b.t); if(isC) window._mcancel=e; f.appendChild(e)});
   $('#modal').style.display='flex';
   const first=$('#mbody input,#mbody select'); if(first) setTimeout(()=>first.focus(),30);
 }
 function closeModal(){ $('#modal').style.display='none'; const w=document.querySelector('#modal .win'); if(w) w.classList.remove('full'); }
-function modalX(){ if(window._mcancel&&window._mcancel.isConnected) window._mcancel.click(); else closeModal(); }
+function modalX(){ if(window._mcancel&&window._mcancel.isConnected) window._mcancel.click(); else { closeModal(); if(window._mback){ window._mback=0; setTimeout(posMenu,0); } } }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('#modal').style.display==='flex'&&!document.querySelector('.acdd')) modalX(); });
 const val=id=>document.getElementById(id).value;
 
@@ -927,9 +927,9 @@ function payFinish(change,debt){
 }
 function cashierPay(){ payStart(); }
 /* ===== القائمة والإجماليات وآخر الإيصالات ===== */
-function posMenu(){
+function posMenu(){ window._mback=0;
   const IC={sales:'🧾',purchases:'🛒',items:'📦',parties:'👥',expenses:'💸',payroll:'💵',shifts:'⏱️',reports:'📈',settings:'⚙️'};
-  const tl=(ic,t,js,cls)=>`<button class="mt ${cls||''}" onclick="closeModal();${js}"><span class="mi">${ic}</span><span class="ml">${t}</span></button>`;
+  const tl=(ic,t,js,cls)=>`<button class="mt ${cls||''}" onclick="closeModal();${/^nav\(|^logout|^shiftClose|^appExit/.test(js)?'window._mback=0;':'window._mback=1;'}${js}"><span class="mi">${ic}</span><span class="ml">${t}</span></button>`;
   const sec=(t,h)=>h?`<div class="mh">${t}</div><div class="mg">${h}</div>`:'';
   const main=Object.entries(views).filter(([k])=>k!=='cashier'&&can(k)).map(([k,t])=>tl(IC[k]||'📄',t,`nav('${k}')`)).join('');
   const tools=tl('🌐','اللغة','langPick()')+tl('🖥️','شاشة الزبون','custOpen()')+tl('⭐','نقاط العملاء','loyDlg()')+tl('🎁','إهداء نقاط','loyGift()')+tl('🎛️','تخصيص الكاشير','layEdit()')+tl('📊','تقارير المبيعات','posReport()');
