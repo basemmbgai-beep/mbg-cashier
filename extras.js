@@ -290,7 +290,7 @@ function zsyncDlg(){
    <div id="z_s" class="muted">${esc(zMsg||'')} ${z.last?'— آخر مزامنة: '+new Date(z.last).toLocaleString('en-GB'):''}</div>`,
    [{t:'حفظ',big:1,fn:()=>{ z.on=document.getElementById('z_on').checked; z.pushNew=document.getElementById('z_pn').checked; z.sales=document.getElementById('z_sa').checked; z.wh=val('z_w'); save(); if(z.on) zTick(); }},{t:'إغلاق'}]);
 }
-async function zLogin(){ const s=$('#z_s'); s.textContent='⏳…'; try{ await zSignIn(val('z_e').trim(),val('z_p')); s.textContent='✔ تم الدخول'+(zc().staff?'':' — هذا الحساب ليس موظفاً: القراءة فقط'); zc().on=true; }catch(e){ s.textContent='⚠ '+e.message; } }
+async function zLogin(){ const s=$('#z_s'); s.textContent='⏳…'; try{ await zSignIn(val('z_e').trim(),val('z_p')); s.textContent='✔ تم الدخول'+(zc().staff?'':' — هذا الحساب ليس موظفاً: القراءة فقط'); zc().on=true; save(); s.textContent='⏳ جاري تنزيل المواد والأقسام من الحساب…'; await zPull(true); await zPush(); s.textContent='✔ '+zMsg; if(typeof view!=='undefined'&&view==='items'&&typeof vItems==='function') vItems(); }catch(e){ s.textContent='⚠ '+e.message; } }
 async function zNow(){ const s=$('#z_s'); const z=zc(); if(!z.refresh&&!navigator.onLine){ s.textContent='⚠ لا إنترنت'; return; } s.textContent='⏳ جاري المزامنة…'; await zPull(true); await zPush(); s.textContent=zMsg; }
 function zPushAll(){ if(!confirm('رفع كل المواد والأقسام غير الموجودة بالموقع؟ (قد يضيف مواد تجريبية)')) return; db.items.forEach(i=>{ if(!i.zid) i.zd=1; }); db.categories.forEach(c=>{ if(!c.zid) c.zd=1; }); zc().pushNew=true; zc().on=true; save(); zSchedule(); }
 
