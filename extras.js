@@ -11,7 +11,7 @@ function vLogin(){
   gate(`<h2 class="center">${esc(st.company)}</h2>${st.logo?`<div class="center"><img src="${st.logo}" style="max-height:80px"></div>`:''}
    <div class="bar" style="justify-content:center"><input id="l_scan" autocomplete="off" placeholder="📇 امسح كرت المستخدم أو قرّب مفتاح NFC" style="width:100%;text-align:center;font-size:16px"></div>
    <div id="l_body"></div><div id="l_err" style="color:#900;min-height:20px;text-align:center"></div>
-   <div class="center"><button onclick="loginPwd()">🔑 البريد / اسم الدخول + كلمة السر</button></div>`);
+   <div class="center"><button onclick="loginPwd()">🔑 البريد / اسم الدخول + كلمة السر</button></div><div class="center" style="margin-top:10px"><button onclick="appExit()" style="background:linear-gradient(#f6b0a8,#e0675a)!important;color:#5a0d06">⏻ خروج من البرنامج</button></div>`);
   const sc=$('#l_scan'); sc.addEventListener('keydown',e=>{ if(e.key==='Enter'){ const v=sc.value; sc.value=''; scanLogin(v); } }); sc.focus();
   loginTiles();
 }
