@@ -542,7 +542,7 @@ function importDlg(sheets,fname){
     <label class="f"><span><input type="checkbox" id="xi_nl" style="width:auto" ${window._impNl?'checked':''} onchange="window._impNl=this.checked"> أسماء المواد هولندية (احفظها كاسم هولندي، ثم ترجمها للعربية من زر 🌐 بصفحة المواد)</span></label>
     <label class="f"><span><input type="checkbox" id="xi_zd" style="width:auto" ${window._impZd?'checked':''} onchange="window._impZd=this.checked"> إرسال المواد لموقع زعفران (بدونها: استيراد محلي فقط)</span></label>
     <label class="f"><span><input type="checkbox" id="xi_stock" style="width:auto" checked> تحديث الكمية في (${esc(whName(cu.wh))})</span></label>`;
-    modal('⬆ استيراد المواد من Excel / CSV',body,[{t:'استيراد',big:1,fn:()=>{ if(!window._impMap.includes('name')&&!window._impMap.includes('barcode')) {alert('اربط عمود الاسم أو الباركود');return false;} const r=importApply(importRecs(P,window._impMap),document.getElementById('xi_stock').checked); alert(`تم: ${r.add} مادة جديدة، ${r.upd} محدّثة`); if(view==='items') vItems(); }},{t:'إلغاء'}]);
+    modal('⬆ استيراد المواد من Excel / CSV',body,[{t:'استيراد',big:1,fn:()=>{ if(!window._impMap.includes('name')&&!window._impMap.includes('barcode')) {alert('اربط عمود الاسم أو الباركود');return false;} const recs=importRecs(P,window._impMap), st=document.getElementById('xi_stock').checked; setTimeout(()=>importRun(recs,st),30); }},{t:'إلغاء'}]);
     const s=document.getElementById('xi_sh'); if(s) s.onchange=()=>{ si=+s.value; P=importPrep(sheets,si); window._impMap=P.map.slice(); draw(); };
   };
   window._impRedraw=draw; draw();
@@ -551,9 +551,10 @@ function ensureCatPath(path){
   const parts=String(path).split(';')[0].split(/\s*[›>\/]\s*/).map(x=>x.trim()).filter(Boolean); let parent='';
   for(const n of parts){ let c=db.categories.find(x=>(x.parent||'')===parent&&x.name.toLowerCase()===n.toLowerCase()); if(!c){ c={id:uid(),name:n,parent,img:''}; db.categories.push(c); } parent=c.id; } return parent;
 }
-function importApply(recs,doStock){
+async function importApply(recs,doStock,onProg){
   let add=0,upd=0; impIndex();
-  recs.forEach(rec=>{ let it=importFindItem(rec); const isNew=!it; if(isNew){ it={id:uid(),stocks:{},stock:0,cat:'',unit:'قطعة',cost:0,price:0,min:0,bundles:[],img:'',vat:'',offerPrice:'',offerFrom:'',offerTo:''}; }
+  for(let ri=0;ri<recs.length;ri++){ const rec=recs[ri]; if(ri%300===0){ if(onProg){ if(onProg(ri,recs.length)===false) break; } await new Promise(r=>setTimeout(r,0)); }
+   { let it=importFindItem(rec); const isNew=!it; if(isNew){ it={id:uid(),stocks:{},stock:0,cat:'',unit:'قطعة',cost:0,price:0,min:0,bundles:[],img:'',vat:'',offerPrice:'',offerFrom:'',offerTo:''}; }
     if(window._impNl&&rec.name!=null){ it.names=Object.assign({},it.names||{},{nl:String(rec.name)}); }
     if(window._impZd){ it.zd=1; it.zdt=Date.now(); }
     if(rec.name!=null) it.name=String(rec.name); if(!it.name) it.name=String(rec.barcode||''); if(rec.barcode!=null) it.barcode=String(rec.barcode); if(rec.itemNo!=null) it.itemNo=String(rec.itemNo);
@@ -564,8 +565,14 @@ function importApply(recs,doStock){
     if(!it.serial) it.serial=rec.serial?String(rec.serial):nextSerial();
     if(isNew){ db.items.push(it); impIdxAdd(it); }
     if(doStock&&rec.stock!=null) adj(it,cu.wh,num(rec.stock)-stockIn(it,cu.wh));
-    isNew?add++:upd++; });
+    isNew?add++:upd++; }}
   save(); return {add,upd};
+}
+async function importRun(recs,doStock){
+  let stop=false; const t0=Date.now();
+  modal('⏳ جاري استيراد المواد','<div style="min-width:320px"><div id="ip_t" style="margin-bottom:8px">…</div><div style="height:18px;background:#dbe6f6;border-radius:9px;overflow:hidden"><div id="ip_b" style="height:100%;width:0;background:#2b8a3e;transition:width .2s"></div></div><div id="ip_e" class="muted" style="margin-top:8px"></div></div>',[{t:'إيقاف',fn:()=>{ stop=true; }}]);
+  const r=await importApply(recs,doStock,(i,n)=>{ const p=Math.round(i/n*100), el=(Date.now()-t0)/1000, rem=i?Math.round(el/i*(n-i)):0; const g=id=>document.getElementById(id); if(g('ip_t')){ g('ip_t').textContent=i+' / '+n+'  ('+p+'%)'; g('ip_b').style.width=p+'%'; g('ip_e').textContent='المتبقي تقريباً: '+(rem>=60?Math.floor(rem/60)+' د ':'')+(rem%60)+' ث'; } return !stop; });
+  closeModal(); alert(`تم: ${r.add} مادة جديدة، ${r.upd} محدّثة`+(stop?' (توقّف بالنصف)':'')); if(view==='items') vItems();
 }
 /* لصاقات الأسعار */
 function curItemList(){ let list=db.items; if(selCat){ const ids=catDescendants(selCat); list=list.filter(i=>ids.some(d=>inCat(i,d))); } if(itemQ.trim()){ const q=itemQ.trim().toLowerCase(); list=list.filter(i=>(i.name||'').toLowerCase().includes(q)||(i.barcode||'').includes(q)); } return list; }
