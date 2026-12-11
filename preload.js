@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('api', {
   dataApply: (o) => ipcRenderer.invoke('data:apply', o),
   appVersion: () => ipcRenderer.invoke('app:ver'),
   quitApp: () => ipcRenderer.invoke('app:quit'),
+  serialLast: () => ipcRenderer.invoke('serial:last'),
+  serialPick: (n) => ipcRenderer.invoke('serial:pick', n),
   listPrinters: () => ipcRenderer.invoke('printers:list'),
   openDrawer: (cfg) => ipcRenderer.invoke('drawer:open', cfg),
   printSilent: (o) => ipcRenderer.invoke('print:silent', o),

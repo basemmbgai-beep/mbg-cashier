@@ -66,6 +66,8 @@ public class RawP {
 Add-Type -TypeDefinition $src
 if([RawP]::Send($Printer,[Convert]::FromBase64String($B64))){exit 0}else{exit 1}`;
 ipcMain.handle('print:silent', (_e, o) => new Promise((resolve) => { try { const w = BrowserWindow.getAllWindows()[0]; const opt = { silent: true, printBackground: true, deviceName: o.printer, margins: { marginType: 'none' } }; if (o.w && o.h) opt.pageSize = { width: Math.round(o.w * 1000), height: Math.round(o.h * 1000) }; else opt.pageSize = 'A4'; w.webContents.print(opt, (ok, err) => resolve({ ok, err })); } catch (e) { resolve({ ok: false, err: e.message }); } }));
+ipcMain.handle('serial:last', () => global.lastPorts || []);
+ipcMain.handle('serial:pick', (_e, n) => { global.pickPortName = n || ''; return true; });
 ipcMain.handle('printers:list', async () => { try { const w = BrowserWindow.getAllWindows()[0]; const a = await w.webContents.getPrintersAsync(); return a.map(p => p.name); } catch (e) { return []; } });
 ipcMain.handle('drawer:open', (_e, cfg) => new Promise((resolve) => {
   cfg = cfg || {};
@@ -105,7 +107,10 @@ function createWindow() {
   ses.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media' || perm === 'serial'));
   ses.setPermissionCheckHandler(() => true);
   ses.setDevicePermissionHandler(() => true);
-  ses.on('select-serial-port', (e, ports, wc, cb) => { e.preventDefault(); cb(ports[0] ? ports[0].portId : ''); });
+  ses.on('select-serial-port', (e, ports, wc, cb) => { e.preventDefault();
+    global.lastPorts = ports.map(p => ({ name: p.displayName || p.portName || '', port: p.portName || '', vid: p.vendorId || '', pid: p.productId || '' }));
+    const want = global.pickPortName; let p = want ? ports.find(x => (x.displayName || x.portName) === want || x.portName === want) : null; if (!p) p = ports[0];
+    cb(p ? p.portId : ''); });
 }
 function setupUpdater(win) {
   if (!app.isPackaged) return;

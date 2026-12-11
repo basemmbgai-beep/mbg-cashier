@@ -847,7 +847,7 @@ function scaleTareSet(){ scaleTare=Math.max(0,r3(scaleW-scaleZero)); updScale();
 async function scaleConnect(){
   if(!navigator.serial) return alert('هذا الجهاز لا يدعم الاتصال المباشر بالميزان. استخدم ملصقات الميزان (باركود) أو أدخل الوزن يدوياً.');
   try{
-    scalePort=await navigator.serial.requestPort(); await scalePort.open({baudRate:num(db.settings.scaleBaud)||9600});
+    try{ if(window.api&&api.serialPick) await api.serialPick(db.settings.scalePortName||''); }catch(e){} scalePort=await navigator.serial.requestPort(); await scalePort.open({baudRate:num(db.settings.scaleBaud)||9600});
     const b=$('#scaleBtn'); if(b) b.textContent='⚖✓'; scaleLoop();
   }catch(e){ scalePort=null; alert('تعذّر الاتصال بالميزان: '+e.message); }
 }
@@ -941,7 +941,7 @@ function posMenu(){ window._mback=0;
   const sec=(t,h)=>h?`<div class="mh">${t}</div><div class="mg">${h}</div>`:'';
   const main=Object.entries(views).filter(([k])=>k!=='cashier'&&can(k)).map(([k,t])=>tl(IC[k]||'📄',t,`nav('${k}')`)).join('');
   const tools=tl('🌐','اللغة','langPick()')+tl('🖥️','شاشة الزبون','custOpen()')+tl('⭐','نقاط العملاء','loyDlg()')+tl('🎁','إهداء نقاط','loyGift()')+tl('🎛️','تخصيص الكاشير','layEdit()')+tl('📊','تقارير المبيعات','posReport()');
-  const sys=tl('🔗','الأجهزة والمزامنة','syDlg()')+tl('🔐','موافقة المدير','mgrDlg()')+tl('🧩','ميزات إضافية','xfDlg()')+tl('🔄','ربط موقع زعفران','zsyncDlg()')+tl('💾','نسخة احتياطية','backup()')+tl('⛶','ملء الشاشة','if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()');
+  const sys=tl('🔗','الأجهزة والمزامنة','syDlg()')+tl('🔐','موافقة المدير','mgrDlg()')+tl('🔍','فحص الأجهزة (طابعة/ميزان)','hwDlg()')+tl('🧩','ميزات إضافية','xfDlg()')+tl('🔄','ربط موقع زعفران','zsyncDlg()')+tl('💾','نسخة احتياطية','backup()')+tl('⛶','ملء الشاشة','if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()');
   const ses=tl('🔒','إغلاق الوردية وتسليم الصندوق','shiftClose()')+tl('👤','تبديل المستخدم / قفل','logout()')+tl('⏻','إغلاق البرنامج','appExit()','red');
   modal('☰ القائمة',`<style>.mh{font-weight:bold;color:#1f55a8;margin:12px 4px 6px;font-size:15px}.mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.mt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:96px;padding:10px 8px;border-radius:16px;border:1px solid #a9c1e6;background:linear-gradient(#fdfeff,#d6e3f7);color:#12315f;cursor:pointer;box-shadow:0 2px 5px rgba(15,52,112,.2)}.mt:active{transform:scale(.97)}.mt .mi{font-size:36px;line-height:1}.mt .ml{font-size:15px;font-weight:bold;text-align:center;line-height:1.2}.mt.red{background:linear-gradient(#ee6a5d,#c0392b);color:#fff;border-color:#a22}</style>`+sec('الأقسام',main)+sec('أدوات الكاشير',tools)+sec('النظام',sys)+sec('الجلسة',ses),[{t:'إغلاق'}]);
   const w=document.querySelector('#modal .win'); if(w) w.classList.add('full');

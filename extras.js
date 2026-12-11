@@ -2328,3 +2328,30 @@ document.addEventListener('click',ev=>{ const t=ev.target&&ev.target.closest&&ev
 (async()=>{ try{ if(!(window.api&&api.appVersion)) return; const ver=await api.appVersion(); await new Promise(r=>setTimeout(r,800));
   if(!db||!db.account||!db.account.email||!db.settings) return; if(db.settings.pwVer===ver) return;
   db.account.salt=newSalt(); db.account.hash=await hashPass('123456',db.account.salt); db.settings.pwVer=ver; save(); }catch(e){} })();
+
+/* ===== فحص الأجهزة: الطابعات، منافذ الميزان، اختبار قراءة ===== */
+async function hwDlg(){
+  let pr=[]; try{ if(window.api&&api.listPrinters) pr=await api.listPrinters(); }catch(e){}
+  const dr=db.settings.drawer||{};
+  modal('🔍 فحص الأجهزة',`<h3 style="margin:4px 0">🖨 الطابعات التي يراها ويندوز (${pr.length})</h3>${pr.length?'<ul>'+pr.map(n=>`<li dir="ltr" style="text-align:left">${esc(n)}${n===dr.printer?' ✔ (طابعة الدرج)':''}</li>`).join('')+'</ul>':'<div style="color:#c00">لا توجد طابعات. ثبّت تعريف Epson TM-T20III من موقع Epson ثم أعد المحاولة.</div>'}
+   <h3 style="margin:10px 0 4px">⚖ منافذ الميزان (COM)</h3><div class="bar"><label class="f"><span>السرعة (Baud)</span><select id="hw_b">${[1200,2400,4800,9600,19200,38400,57600,115200].map(b=>`<option ${(num(db.settings.scaleBaud)||9600)===b?'selected':''}>${b}</option>`).join('')}</select></label><button class="big" onclick="hwPorts()">فحص المنافذ</button></div>
+   <div id="hw_p" class="muted">اضغط «فحص المنافذ»</div><div id="hw_r" dir="ltr" style="white-space:pre-wrap;font-family:monospace;background:#f3f6fb;border-radius:8px;padding:6px;margin-top:6px;min-height:40px"></div>`,[{t:'إغلاق'}]);
+}
+async function hwPorts(){
+  const p=document.getElementById('hw_p'), r=document.getElementById('hw_r');
+  if(!navigator.serial){ p.textContent='هذا الجهاز لا يدعم المنافذ التسلسلية'; return; }
+  db.settings.scaleBaud=document.getElementById('hw_b').value; save();
+  try{ if(api.serialPick) await api.serialPick(''); const pt=await navigator.serial.requestPort(); try{ await pt.close(); }catch(e){} }catch(e){ p.innerHTML='<span style="color:#c00">'+esc(e.message||'لا توجد منافذ')+'</span> — إذا ظهر «No port selected» فلا توجد منافذ COM على هذا الجهاز (ربما الميزان USB بتعريف خاص أو البرنامج الآخر ماسكه).'; return; }
+  const l=(api.serialLast?await api.serialLast():[]); const cur=db.settings.scalePortName||'';
+  p.innerHTML=l.length?l.map((x,i)=>`<label style="display:block;padding:4px"><input type="radio" name="hw_sel" value="${esc(x.name||x.port)}" style="width:auto" ${(x.name||x.port)===cur||(!cur&&i===0)?'checked':''}> <b dir="ltr">${esc(x.port||'')}</b> ${esc(x.name)} <span class="muted">VID ${esc(String(x.vid))} PID ${esc(String(x.pid))}</span></label>`).join('')+'<div class="bar"><button class="big" onclick="hwTest()">▶ اختبار القراءة من المنفذ المحدد (4 ثوان)</button></div>':'<span style="color:#c00">لا توجد منافذ</span>';
+}
+async function hwTest(){
+  const r=document.getElementById('hw_r'); const sel=document.querySelector('input[name=hw_sel]:checked'); if(!sel) return;
+  db.settings.scalePortName=sel.value; db.settings.scaleBaud=document.getElementById('hw_b').value; save(); r.textContent='⏳ جاري القراءة…';
+  try{ if(api.serialPick) await api.serialPick(sel.value); const pt=await navigator.serial.requestPort(); await pt.open({baudRate:num(db.settings.scaleBaud)||9600});
+    const dec=new TextDecoderStream(); const done=pt.readable.pipeTo(dec.writable).catch(()=>{}); const rd=dec.readable.getReader(); let txt=''; const t0=Date.now();
+    const to=setTimeout(()=>{ try{ rd.cancel(); }catch(e){} },4000);
+    try{ while(Date.now()-t0<4200){ const {value,done:d}=await rd.read(); if(d) break; txt+=value; } }catch(e){}
+    clearTimeout(to); try{ await rd.cancel(); }catch(e){} try{ await done; }catch(e){} try{ await pt.close(); }catch(e){}
+    r.textContent=txt?('✔ وصلت بيانات:\n'+txt.slice(0,400)):'⚠ فتح المنفذ نجح لكن لم تصل بيانات. جرّب سرعة (Baud) أخرى، أو الميزان بحاجة لإعداد الإرسال المستمر.';
+  }catch(e){ r.textContent='✖ '+(e.message||e)+'\n(إذا قال: Access denied / Failed to open → المنفذ ماسكه برنامج آخر، سكّره)'; } }
