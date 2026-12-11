@@ -2167,3 +2167,19 @@ function laySeed(){
     const subs=db.categories.filter(x=>x.parent===c.id).slice(0,L.rows);
     if(subs.length){ subs.forEach(sc=>{ const n={id:uid(),name:sc.name,color:sc.color||'',img:sc.img||'',parent:g.id,cells:{}}; fill(n,catDescendants(sc.id)); nodes.push(n); }); } else fill(g,catDescendants(c.id)); });
   L.nodes=nodes; L.on=true; layG=''; layS=''; save(); layEdit(); if(typeof tilesRender==='function') tilesRender(); }
+
+
+/* أزرار + − ✎ ✕ تظهر فقط عند الضغط على السطر؛ إضافة مادة جديدة لا تفتحها */
+window._act=-1;
+(function(){ const o=cashierAdd; cashierAdd=function(){ window._act=-1; return o.apply(this,arguments); }; })();
+(function(){ const o=depQuickDlg; depQuickDlg=function(){ window._act=-1; return o.apply(this,arguments); }; })();
+
+/* سطور الفاتورة بشكل فاتورة: صفوف متراصّة بأعمدة (الكمية / المادة / السعر / المجموع) */
+(function(){const st=document.createElement('style');st.textContent=`
+#plines .pl{border-radius:0!important;margin:0!important;background:#fff!important;border-bottom:1px solid #d3dbe8!important;padding:5px 10px!important;outline:none!important}
+#plines .pl:nth-child(even){background:#f4f8fe!important}
+#plines .pl.on{background:#cfe0fb!important;box-shadow:inset 4px 0 0 #2f6fd8}
+#plines .pl1{font-size:16px;gap:6px}#plines .pp{min-width:56px;text-align:left}
+#plines .plh{display:flex;gap:6px;font-size:12px;font-weight:bold;color:#fff;background:linear-gradient(#5b97e8,#2f6fd8);padding:4px 10px;position:sticky;top:0;z-index:1}
+#plines .plh span:nth-child(1){min-width:64px}#plines .plh span:nth-child(2){flex:1;text-align:left}#plines .plh span:nth-child(3){min-width:56px;text-align:left}#plines .plh span:nth-child(4){min-width:70px;text-align:left}`;document.head.appendChild(st);})();
+(function(){ const o=cartRender; cartRender=function(){ const r=o.apply(this,arguments); try{ const L=document.getElementById('plines'); if(L&&L.querySelector('.pl')&&!L.querySelector('.plh')) L.insertAdjacentHTML('afterbegin','<div class="plh"><span>الكمية</span><span>المادة</span><span>السعر</span><span>المجموع</span></div>'); }catch(e){} return r; }; })();
