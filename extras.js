@@ -1910,7 +1910,7 @@ function depSync(){
   if(typeof cart==='undefined'||!Array.isArray(cart)) return;
   if(!depOn()){ if(cart.some(l=>l.dep)) cart=cart.filter(l=>!l.dep); return; }
   const cur0=cart[sel]; const base=cart.filter(l=>!l.dep); const out=[];
-  base.forEach(l=>{ out.push(l); const it=l.itemId&&!l.weighed&&!l.dep?itemById(l.itemId):null; if(it&&num(it.deposit)>0&&l.qty){ const d=num(it.deposit); out.push({dep:true,depFor:l.itemId,name:depName()+' — '+(l.name||it.name),qty:l.qty,price:d,cost:d,vat:0,manual:true,noOffer:true,cl:false}); } });
+  base.forEach(l=>{ out.push(l); const it=l.itemId&&!l.weighed&&!l.dep?itemById(l.itemId):null; if(it&&num(it.deposit)>0&&l.qty&&!l.nodep){ const d=num(it.deposit); out.push({dep:true,depFor:l.itemId,name:depName()+' — '+(l.name||it.name),qty:l.qty,price:d,cost:d,vat:0,manual:true,noOffer:true,cl:false}); } });
   const had=cart.some(l=>l.dep); if(!had&&out.length===cart.length) return;
   cart=out; sel=cur0&&!cur0.dep?cart.indexOf(cur0):Math.min(sel,cart.length-1);
 }
@@ -2056,3 +2056,15 @@ function itDel(){ if(!itSel) return; const id=itSel; itemDel(id); setTimeout(()=
 
 /* تبديل مكان قائمة الدفع وقائمة الأزرار في شاشة الكاشير */
 (function(){const st=document.createElement('style');st.textContent='.pfn .pbig{order:1}.pfn .pwait{order:2}.pfn .pfl{order:3}';document.head.appendChild(st);})();
+
+
+/* ===== Statiegeld: السؤال عند إضافة المادة (مع / بدون) + زر تبديل على السطر ===== */
+(function(){ const o=cashierAdd; cashierAdd=function(it,qty){
+  if(it&&depOn()&&num(it.deposit)>0&&!it.weighed&&!window._dpGo&&!cart.some(l=>l.itemId===it.id&&!l.dep&&l.qty>0)){
+    const d=num(it.deposit); const go=no=>{ window._dpGo=true; try{ o.call(window,it,qty); const l=cart.find(x=>x.itemId===it.id&&!x.dep); if(l&&no) l.nodep=true; }finally{ window._dpGo=false; } cartRender(); const sc=$('#scan'); if(sc) sc.focus(); };
+    modal(esc(it.name),`<div style="font-size:20px;text-align:center;margin-bottom:6px">${esc(depName())} ${fmt(d)}${cur()} ؟</div>`,[{t:'✔ مع '+depName()+' '+fmt(d),big:1,fn:()=>go(false)},{t:'✖ بدون',big:1,fn:()=>go(true)}]);
+    setTimeout(()=>{ const b=document.querySelector('#mfoot button'); if(b) b.focus(); },60);
+    return;
+  }
+  return o.apply(this,arguments); }; })();
+function depToggle(i){ const l=cart[i]; if(!l||l.dep) return; if(l.nodep) delete l.nodep; else l.nodep=true; cartRender(); }
